@@ -60,11 +60,12 @@ jobs:
           list patched:test > /tmp/patched.txt
           echo "files upstream: $(wc -l < /tmp/up.txt)  patched: $(wc -l < /tmp/patched.txt)"
           echo "=== files that differ or are new in patched ==="
-          diff <(awk '{print $2}' /tmp/up.txt) <(awk '{print $2}' /tmp/patched.txt) | grep '^>' | head -40 || true
+          echo "(client bundle files are renamed by content hash, so only server-side files are listed)"
+          diff <(awk '{print $2}' /tmp/up.txt | grep -v '^./client/') <(awk '{print $2}' /tmp/patched.txt | grep -v '^./client/') | grep '^[<>]' || true
           echo "=== changed files (same name, different hash) ==="
-          join -j 2 <(sort -k2 /tmp/up.txt) <(sort -k2 /tmp/patched.txt) | awk '$2 != $3 {print $1}' | head -60
+          join -j 2 <(sort -k2 /tmp/up.txt) <(sort -k2 /tmp/patched.txt) | awk '$2 != $3 {print $1}' | grep -v '^./client/' || true
           echo "=== migrations identical? ==="
-          m() { docker run --rm --entrypoint sh "$1" -c "cd /app/migrations && ls | LC_ALL=C sort | xargs sha256sum | sha256sum"; }
+          m() { docker run --rm --entrypoint sh "$1" -c "cd /app/migrations && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum"; }
           echo "upstream: $(m lakker/pulsarr:1.2.0)"; echo "patched:  $(m patched:test)"
           [ "$(m lakker/pulsarr:1.2.0)" = "$(m patched:test)" ] && echo "MIGRATIONS IDENTICAL" || { echo "MIGRATIONS DIFFER"; exit 1; }
       - name: Rollback check (patched then original on the same data volume)
