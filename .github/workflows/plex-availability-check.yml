@@ -32,6 +32,12 @@ jobs:
         run: npm ci --prefix docs
       - name: Regenerate OpenAPI spec and client types
         run: bun run openapi:dev
+      - name: Print the generated diff
+        run: |
+          git diff --stat -- docs/public/openapi.json src/client/types/api.d.ts
+          echo "=====DIFF-BEGIN====="
+          git diff --no-color -- docs/public/openapi.json src/client/types/api.d.ts
+          echo "=====DIFF-END====="
       - name: Offer regenerated files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
