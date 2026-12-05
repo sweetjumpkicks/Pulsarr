@@ -19,7 +19,6 @@ import {
   TopGenresCard,
   TopGenresCardSkeleton,
 } from '@/features/home/components/analytics/top-genres-card'
-import { usePlexAvailabilityCounters } from '@/features/home/hooks/usePlexAvailabilityCounters'
 import {
   ApprovalsCard,
   ApprovalsCardSkeleton,
@@ -40,6 +39,7 @@ import type {
   DashboardStats,
   DashboardStatsData,
 } from '@/features/home/hooks/useDashboardStats'
+import { usePlexAvailabilityCounters } from '@/features/home/hooks/usePlexAvailabilityCounters'
 import type { RecentRequestsState } from '@/features/home/hooks/useRecentRequests'
 import type { TopGenres } from '@/features/home/hooks/useTopGenres'
 import type { TopUsers } from '@/features/home/hooks/useTopUsers'

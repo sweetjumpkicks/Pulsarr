@@ -1,18 +1,19 @@
 import {
+  type Availability,
   buildIndex,
   buildReport,
+  type Context,
+  type Counters,
   computeAvailability,
   dropIsSuspect,
   parsePayload,
-  summarize,
-  type Availability,
-  type Context,
-  type Counters,
   type Report,
+  summarize,
   type WatchItem,
 } from './core.js'
 import {
   applySnapshot,
+  type Db,
   ensureSchema,
   getState,
   loadItems,
@@ -20,7 +21,6 @@ import {
   saveDryRun,
   touchHeartbeat,
   writeGuard,
-  type Db,
 } from './repo.js'
 
 export type Mode = 'off' | 'dry-run' | 'apply'

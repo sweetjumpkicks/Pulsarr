@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { knexDb } from '@services/plex-availability/knex-db.js'
 import { dropSchema } from '@services/plex-availability/repo.js'
-import { makeService, type Mode } from '@services/plex-availability/service.js'
+import { type Mode, makeService } from '@services/plex-availability/service.js'
 import { loadWatchlist } from '@services/plex-availability/watchlist-loader.js'
 import type { FastifyPluginAsync } from 'fastify'
 import fp from 'fastify-plugin'

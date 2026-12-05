@@ -1,7 +1,7 @@
-import { PlexAvailabilityStateSchema } from '@root/schemas/plex-availability/plex-availability.schema.js'
 import { ContentTypeSchema } from '@root/schemas/common/content-type.schema.js'
 import { InstanceTypeSchema } from '@root/schemas/common/instance-type.schema.js'
 import { WatchlistStatusSchema } from '@root/schemas/common/watchlist-status.schema.js'
+import { PlexAvailabilityStateSchema } from '@root/schemas/plex-availability/plex-availability.schema.js'
 import { z } from 'zod'
 
 export const RecentRequestStatusSchema = z

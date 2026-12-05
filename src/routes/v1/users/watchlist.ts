@@ -1,10 +1,10 @@
-import { attachAvailability } from '@services/plex-availability/attach.js'
 import {
   GetUserWatchlistErrorSchema,
   GetUserWatchlistParamsSchema,
   type GetUserWatchlistResponse,
   GetUserWatchlistResponseSchema,
 } from '@schemas/users/watchlist.schema.js'
+import { attachAvailability } from '@services/plex-availability/attach.js'
 import { logRouteError } from '@utils/route-errors.js'
 import type { FastifyPluginAsyncZodOpenApi } from 'fastify-zod-openapi'
 

@@ -26,11 +26,11 @@ import type { RecentRequestsState } from '@/features/home/hooks/useRecentRequest
 import { useRequestBrowser } from '@/hooks/useRequestBrowser'
 import { formatCount } from '@/lib/format'
 import { NAV_PAGES } from '@/lib/navigation'
-import { usePref } from '@/lib/prefs'
 import {
   AVAILABILITY_OPTIONS,
   type PlexAvailabilityState,
 } from '@/lib/plex-availability'
+import { usePref } from '@/lib/prefs'
 import { REQUEST_STATUS_OPTIONS } from '@/lib/request-labels'
 import {
   RECENT_LIMITS,
