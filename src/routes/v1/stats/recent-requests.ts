@@ -3,6 +3,7 @@ import {
   RecentRequestsQuerySchema,
   RecentRequestsResponseSchema,
 } from '@schemas/dashboard/recent-requests.schema.js'
+import { attachAvailability } from '@services/plex-availability/attach.js'
 import { logRouteError } from '@utils/route-errors.js'
 import type { FastifyPluginAsyncZodOpenApi } from 'fastify-zod-openapi'
 
@@ -27,6 +28,9 @@ const plugin: FastifyPluginAsyncZodOpenApi = async (fastify) => {
       try {
         const { limit, status } = request.query
         const items = await fastify.db.getRecentRequests({ limit, status })
+        if (fastify.plexAvailabilityMode !== 'off') {
+          await attachAvailability(fastify.plexAvailability, items)
+        }
 
         return {
           success: true,

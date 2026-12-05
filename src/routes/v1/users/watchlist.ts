@@ -1,3 +1,4 @@
+import { attachAvailability } from '@services/plex-availability/attach.js'
 import {
   GetUserWatchlistErrorSchema,
   GetUserWatchlistParamsSchema,
@@ -39,6 +40,9 @@ const watchlistRoute: FastifyPluginAsyncZodOpenApi = async (fastify) => {
           userId,
           includeUnrouted: true,
         })
+        if (fastify.plexAvailabilityMode !== 'off') {
+          await attachAvailability(fastify.plexAvailability, items)
+        }
 
         const response: GetUserWatchlistResponse = {
           success: true,
