@@ -1,12 +1,15 @@
 # Publishes the two images to GitHub Container Registry, only when a person creates a tag
 # named plexavail-* (for example by drafting a release in the GitHub web page).
-# A tag containing "dryrun" builds and scans everything but pushes nothing.
+# A tag containing "dryrun", or any run that is not a tag, builds and scans everything but pushes nothing.
 # Nothing here has any secret: the Pulsarr image is built without a TMDB key,
 # and the token used to push is the short-lived GITHUB_TOKEN for this run.
 name: Plex availability publish
 on:
   push:
     tags: ["plexavail-*"]
+    # A push of this file to the branch runs the same steps as a dry run: nothing is pushed.
+    branches: [plex-availability]
+    paths: [.github/workflows/plex-availability-publish.yml]
 permissions:
   contents: read
 
@@ -17,7 +20,7 @@ jobs:
       contents: read
       packages: write
     env:
-      DRYRUN: ${{ contains(github.ref_name, 'dryrun') }}
+      DRYRUN: ${{ !startsWith(github.ref, 'refs/tags/') || contains(github.ref_name, 'dryrun') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
