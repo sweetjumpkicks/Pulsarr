@@ -34,7 +34,7 @@ jobs:
           echo "TAG=$(printf '%s' "$GITHUB_REF_NAME" | sed 's/[^A-Za-z0-9_.-]/-/g')" >> "$GITHUB_ENV"
 
       - name: Build patched Pulsarr image (no build args, so no TMDB key)
-        run: docker build -f dockerfile -t "$PULSARR_IMG:$TAG" .
+        run: docker build -f dockerfile --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$PULSARR_IMG:$TAG" .
 
       - name: Build sidecar image (base pinned by digest)
         run: |
@@ -42,7 +42,7 @@ jobs:
           echo "python base: $PYD"
           echo "PYD=$PYD" >> "$GITHUB_ENV"
           sed "s/sha256:PIN_DIGEST/$PYD/" plex-availability-sidecars/Dockerfile.sidecars > /tmp/Dockerfile.sidecars
-          docker build -f /tmp/Dockerfile.sidecars -t "$SIDECAR_IMG:$TAG" plex-availability-sidecars
+          docker build -f /tmp/Dockerfile.sidecars --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$SIDECAR_IMG:$TAG" plex-availability-sidecars
 
       - name: Scan both images for secrets before anything is pushed
         run: |
@@ -78,10 +78,12 @@ jobs:
       - name: Push and record digests
         if: env.DRYRUN != 'true'
         run: |
+          set -o pipefail
           docker push "$PULSARR_IMG:$TAG" | tee /tmp/p1.txt
           docker push "$SIDECAR_IMG:$TAG" | tee /tmp/p2.txt
           D1=$(grep -oE 'digest: sha256:[0-9a-f]{64}' /tmp/p1.txt | tail -1 | cut -d' ' -f2)
           D2=$(grep -oE 'digest: sha256:[0-9a-f]{64}' /tmp/p2.txt | tail -1 | cut -d' ' -f2)
+          [ -n "$D1" ] && [ -n "$D2" ] || { echo "no digest recorded, the push did not succeed"; exit 1; }
           SOCAT=$(docker buildx imagetools inspect alpine/socat:latest --format '{{json .Manifest.Digest}}' | tr -d '"')
           {
             echo "## Pin these in the compose files"
