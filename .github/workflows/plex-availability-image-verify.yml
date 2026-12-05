@@ -1,0 +1,82 @@
+# Verification only. Read-only token, no secrets, nothing is pushed or published.
+# Builds the patched Pulsarr image and the sidecar image locally on the runner,
+# compares the patched app with upstream's published 1.2.0 image, and checks that
+# the original image still starts on a data volume the patched image has used.
+name: Plex availability image verify
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  sidecars:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Sidecar tests (mocks only)
+        run: sh plex-availability-sidecars/run_tests.sh
+      - name: Validate compose files with throwaway digests
+        working-directory: plex-availability-sidecars/compose
+        run: |
+          D=$(printf 'a%.0s' $(seq 1 64))
+          for f in docker-compose.sidecars.yml pulsarr-compose-snippet.yml; do
+            sed "s/PIN_DIGEST/$D/g" "$f" > "/tmp/$f"
+          done
+          docker compose -f /tmp/docker-compose.sidecars.yml config -q && echo "sidecars compose: valid"
+      - name: Resolve base image digests (printed for pinning)
+        run: |
+          docker buildx imagetools inspect python:3.12-slim --format '{{json .Manifest.Digest}}' | tee /tmp/py.digest
+          docker buildx imagetools inspect alpine/socat:latest --format '{{json .Manifest.Digest}}' | tee /tmp/socat.digest
+      - name: Build sidecar image locally
+        run: |
+          PYD=$(tr -d '"' < /tmp/py.digest)
+          sed "s/sha256:PIN_DIGEST/$PYD/" plex-availability-sidecars/Dockerfile.sidecars > /tmp/Dockerfile.sidecars
+          docker build -f /tmp/Dockerfile.sidecars -t sidecars:test plex-availability-sidecars
+          docker run --rm --entrypoint python sidecars:test -c "print('sidecar image runs as', __import__('os').getuid())"
+
+  pulsarr-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Build patched image (no push, no TMDB key)
+        run: docker build -f dockerfile -t patched:test .
+      - name: Pull upstream 1.2.0 for comparison
+        run: |
+          docker pull lakker/pulsarr:1.2.0
+          docker inspect --format 'upstream digest: {{index .RepoDigests 0}}' lakker/pulsarr:1.2.0
+      - name: Compare compiled app with upstream
+        run: |
+          list() { docker run --rm --entrypoint sh "$1" -c "cd /app/dist && find . -type f \( -name '*.js' -o -name '*.mjs' \) | LC_ALL=C sort | xargs sha256sum"; }
+          list lakker/pulsarr:1.2.0 > /tmp/up.txt
+          list patched:test > /tmp/patched.txt
+          echo "files upstream: $(wc -l < /tmp/up.txt)  patched: $(wc -l < /tmp/patched.txt)"
+          echo "=== files that differ or are new in patched ==="
+          diff <(awk '{print $2}' /tmp/up.txt) <(awk '{print $2}' /tmp/patched.txt) | grep '^>' | head -40 || true
+          echo "=== changed files (same name, different hash) ==="
+          join -j 2 <(sort -k2 /tmp/up.txt) <(sort -k2 /tmp/patched.txt) | awk '$2 != $3 {print $1}' | head -60
+          echo "=== migrations identical? ==="
+          m() { docker run --rm --entrypoint sh "$1" -c "cd /app/migrations && ls | LC_ALL=C sort | xargs sha256sum | sha256sum"; }
+          echo "upstream: $(m lakker/pulsarr:1.2.0)"; echo "patched:  $(m patched:test)"
+          [ "$(m lakker/pulsarr:1.2.0)" = "$(m patched:test)" ] && echo "MIGRATIONS IDENTICAL" || { echo "MIGRATIONS DIFFER"; exit 1; }
+      - name: Rollback check (patched then original on the same data volume)
+        run: |
+          wait_healthy() {
+            for i in $(seq 1 60); do
+              s=$(docker inspect --format '{{.State.Health.Status}}' "$1" 2>/dev/null || echo none)
+              [ "$s" = healthy ] && return 0
+              [ "$(docker inspect --format '{{.State.Running}}' "$1" 2>/dev/null)" = true ] || { docker logs "$1" | tail -30; return 1; }
+              sleep 5
+            done
+            docker logs "$1" | tail -30; return 1
+          }
+          docker volume create pdata >/dev/null
+          docker run -d --name patched -e PLEX_AVAILABILITY_MODE=dry-run -v pdata:/app/data patched:test
+          wait_healthy patched && echo "patched image healthy (dry-run)"
+          docker exec patched sh -c 'f=$(find /app/data -name "*.db" | head -1); echo "db: $f"; bun -e "import {Database} from \"bun:sqlite\"; const d=new Database(process.argv[1],{readonly:true}); console.log(d.query(\"select name from sqlite_master where name like \x27plex_availability%\x27\").all())" "$f"'
+          docker stop patched >/dev/null
+          docker run -d --name original -v pdata:/app/data lakker/pulsarr:1.2.0
+          wait_healthy original && echo "ORIGINAL IMAGE STARTS ON PATCHED DATA VOLUME"

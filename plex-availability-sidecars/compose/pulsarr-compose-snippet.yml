@@ -1,0 +1,21 @@
+# Changes to the EXISTING Pulsarr app definition. Everything else (published port, data volume,
+# PUID/PGID, existing environment) stays exactly as it is today. NOT applied.
+services:
+  pulsarr:
+    image: ghcr.io/OWNER/pulsarr-plexavail@sha256:PIN_DIGEST    # patched build of upstream v1.2.0
+    environment:
+      PLEX_AVAILABILITY_MODE: "dry-run"                          # off | dry-run | apply | purge
+      PLEX_AVAILABILITY_SECRET_FILE: /run/avail/ingest_secret
+      PLEX_AVAILABILITY_STALE_MINUTES: "15"
+    volumes:
+      - plex-avail-ingest-secret:/run/avail:ro                   # scoped, write-only ingest secret; nothing else
+    networks:
+      default: {}                                                # keep the existing network
+      plex-avail-link:
+        aliases: [pulsarr]
+networks:
+  plex-avail-link:
+    external: true
+volumes:
+  plex-avail-ingest-secret:
+    external: true

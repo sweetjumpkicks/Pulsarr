@@ -1,0 +1,78 @@
+# Plex availability sidecars. NOT deployed. Review, then import via CasaOS Custom Install only after approval.
+# Networks:
+#   gw-net      internal: no route out. gateway <-> forwarder <-> worker only.
+#   avail-link  internal: no route out. worker <-> Pulsarr only (Pulsarr joins it, see pulsarr-compose-snippet.yml).
+#   egress      the ONLY network with a route out, attached ONLY to the forwarder (no secrets, no logic).
+# Interim egress control (no host firewall available): the token-holding gateway has no direct route to the LAN.
+# It reaches Plex only through the forwarder, which is hard-wired to one host:port. Once a host firewall exists,
+# restrict the forwarder's egress to 192.168.20.100:32400.
+name: plex-availability
+
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  pids_limit: 64
+  mem_limit: 192m
+  user: "10001:10001"
+  tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
+
+services:
+  plex-forwarder:
+    <<: *hardened
+    image: alpine/socat@sha256:PIN_DIGEST
+    command: ["TCP-LISTEN:32400,fork,reuseaddr,max-children=8", "TCP:192.168.20.100:32400"]
+    networks:
+      gw-net:
+        # The gateway connects to the real plex.direct name so TLS verification stays fully on.
+        aliases: ["192-168-20-100.5aab46812281406a8f73fa94b9c1bb10.plex.direct"]
+      egress: {}
+
+  plex-gateway:
+    <<: *hardened
+    image: ghcr.io/OWNER/plex-availability-sidecars@sha256:PIN_DIGEST
+    command: ["python", "/app/gateway/gateway.py"]
+    environment:
+      PLEX_DIRECT_HOST: "192-168-20-100.5aab46812281406a8f73fa94b9c1bb10.plex.direct"
+      PLEX_PORT: "32400"
+      PLEX_TOKEN_FILE: /secrets/plex_token
+    volumes:
+      - plex_token:/secrets
+    networks: [gw-net]
+    depends_on: [plex-forwarder]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  availability-worker:
+    <<: *hardened
+    image: ghcr.io/OWNER/plex-availability-sidecars@sha256:PIN_DIGEST
+    command: ["python", "/app/worker/worker.py"]
+    environment:
+      GATEWAY_URL: "http://plex-gateway:8080"
+      PULSARR_INGEST_URL: "http://pulsarr:3003/v1/plex-availability/ingest"
+      INGEST_SECRET_FILE: /ingest-secret/ingest_secret
+      WORKER_MODE: "report-only"          # report-only first; "push" only after approval
+      SYNC_INTERVAL_SECONDS: "300"
+      FULL_RECONCILE_SECONDS: "3600"
+      EXPECTED_MACHINE_ID: ""             # optional: set from the gateway /identity output to pin the server
+    volumes:
+      - ingest_secret:/ingest-secret
+    networks: [gw-net, avail-link]
+    depends_on: [plex-gateway]
+
+networks:
+  gw-net:
+    internal: true
+  avail-link:
+    internal: true
+    name: plex-avail-link
+  egress: {}
+
+volumes:
+  plex_token: {}
+  ingest_secret:
+    name: plex-avail-ingest-secret
