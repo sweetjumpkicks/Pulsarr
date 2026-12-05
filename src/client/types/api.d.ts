@@ -712,6 +712,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/plex-availability/counters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Plex availability counters
+         * @description Counts watchlist requests that are on Plex, not on Plex, or unverified. Informational only.
+         */
+        get: operations["getPlexAvailabilityCounters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/plex-availability/ingest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a Plex availability snapshot
+         * @description Used by the external availability worker. Requires the X-Availability-Secret header.
+         */
+        post: operations["ingestPlexAvailability"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/plex-availability/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the last dry-run availability report
+         * @description The report saved by the most recent dry-run snapshot, or null.
+         */
+        get: operations["getPlexAvailabilityReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/plex/cancel-friend-request": {
         parameters: {
             query?: never;
@@ -4080,6 +4140,25 @@ export interface components {
          * @enum {string}
          */
         NotifyOption: "none" | "all" | "discord-only" | "apprise-only" | "webhook-only" | "dm-only" | "discord-webhook" | "discord-message" | "discord-both";
+        /** @description Whether the item is currently on Plex. Informational only; request status is unchanged. */
+        PlexAvailability: {
+            /** @enum {string} */
+            state: "on_plex" | "not_on_plex" | "unverified";
+            /** @enum {string} */
+            reason?: "not_applied" | "no_snapshot" | "stale" | "no_identifiers" | "conflict";
+            stale?: boolean;
+        };
+        PlexAvailabilityCounters: {
+            total: number;
+            on_plex: number;
+            not_on_plex: number;
+            unverified: number;
+            staleData: boolean;
+            /** @enum {string} */
+            mode: "off" | "dry-run" | "apply";
+            lastSuccessAt: string | null;
+            lastError: string | null;
+        };
         /**
          * @description Which Plex servers the existence check covers, the owned server alone or also the servers shared with the account
          * @enum {string}
@@ -4415,6 +4494,7 @@ export interface components {
             statusTimes: components["schemas"]["RecentRequestStatusTimes"];
             primaryInstance: components["schemas"]["RecentRequestInstance"] | null;
             allInstances: components["schemas"]["RecentRequestInstance"][];
+            plexAvailability?: components["schemas"]["PlexAvailability"];
         };
         /**
          * @description Request status, pending_approval from the approval queue, otherwise the highest watchlist status across routed instances
@@ -7798,6 +7878,107 @@ export interface operations {
             };
             /** @description Default Response */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPlexAvailabilityCounters: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        counters: components["schemas"]["PlexAvailabilityCounters"];
+                    };
+                };
+            };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Default Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ingestPlexAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPlexAvailabilityReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limit exceeded */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
