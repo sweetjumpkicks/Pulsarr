@@ -5,6 +5,11 @@
 name: Plex availability image verify
 on:
   workflow_dispatch:
+  push:
+    branches: [plex-availability]
+    paths:
+      - .github/workflows/plex-availability-image-verify.yml
+      - plex-availability-sidecars/**
 permissions:
   contents: read
 
