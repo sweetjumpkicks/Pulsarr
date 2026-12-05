@@ -31,7 +31,7 @@ jobs:
           OWNER=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
           echo "PULSARR_IMG=ghcr.io/$OWNER/pulsarr-plexavail" >> "$GITHUB_ENV"
           echo "SIDECAR_IMG=ghcr.io/$OWNER/plex-availability-sidecars" >> "$GITHUB_ENV"
-          echo "TAG=$(echo "$GITHUB_REF_NAME" | tr -c 'A-Za-z0-9_.-\n' '-')" >> "$GITHUB_ENV"
+          echo "TAG=$(printf '%s' "$GITHUB_REF_NAME" | sed 's/[^A-Za-z0-9_.-]/-/g')" >> "$GITHUB_ENV"
 
       - name: Build patched Pulsarr image (no build args, so no TMDB key)
         run: docker build -f dockerfile -t "$PULSARR_IMG:$TAG" .
