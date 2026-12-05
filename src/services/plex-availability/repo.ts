@@ -2,6 +2,7 @@ import type { Ids, PlexItem } from './core.js'
 
 /** Minimal DB seam. In Pulsarr, adapt the existing knex instance (knex.raw) to this interface. */
 export interface Db {
+  // biome-ignore lint/suspicious/noExplicitAny: row shape is chosen by each caller
   all<T = any>(sql: string, params?: unknown[]): Promise<T[]>
   run(sql: string, params?: unknown[]): Promise<void>
   transaction<T>(fn: (tx: Db) => Promise<T>): Promise<T>
@@ -73,6 +74,7 @@ export async function getState(db: Db): Promise<State> {
 }
 
 export async function loadItems(db: Db): Promise<PlexItem[]> {
+  // biome-ignore lint/suspicious/noExplicitAny: rows are read field by field below
   const rows = await db.all<any>(
     `SELECT item_ref, media_type, tmdb, tvdb, imdb, plex_guid, title FROM plex_availability_items`,
   )

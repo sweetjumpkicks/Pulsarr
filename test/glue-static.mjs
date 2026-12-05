@@ -6,7 +6,6 @@ const files = ['src/plugins/custom/plex-availability.ts','src/client/lib/plex-av
 const walk = d => readdirSync(join(root,d)).map(f=>join(d,f)).filter(f=>statSync(join(root,f)).isFile())
 const all = [...dirs.flatMap(walk), ...files]
 const bad = [/\bfetch\s*\(/, /child_process/, /axios|undici|node:https?|node:net|node:tls/, /plex(Server|Client|Service)/i, /\.(update|insert|del|delete)\s*\(/, /updateWatchlist|updateStatus|setStatus\(/, /\/library\/sections|X-Plex-Token/i]
-const allowSql = /plex_availability_/
 let fail = 0
 for (const f of all) {
   const src = readFileSync(join(root,f),'utf8')

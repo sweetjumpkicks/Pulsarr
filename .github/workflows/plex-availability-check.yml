@@ -30,6 +30,17 @@ jobs:
           cache-dependency-path: docs/package-lock.json
       - name: Install docs dependencies
         run: npm ci --prefix docs
+      - name: Setup Biome
+        uses: biomejs/setup-biome@77af1e9ce0cc32955e83b0c3e30c28ae3b81cab7 # v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Biome autofix (print only)
+        run: |
+          biome check --write . || true
+          echo "=====BIOME-BEGIN====="
+          git diff --no-color -- . ':!docs/public/openapi.json' ':!src/client/types/api.d.ts'
+          echo "=====BIOME-END====="
+          git checkout -- .
       - name: Regenerate OpenAPI spec and client types
         run: bun run openapi:dev
       - name: Print the generated diff

@@ -92,8 +92,11 @@ export function matchItem(w: WatchItem, index: Index): MatchResult {
   const kinds = KINDS.filter((k) => k !== 'plex' && wids[k] !== undefined)
   if (kinds.length === 0) return 'no_ids'
   const cands = new Set<PlexItem>()
-  for (const k of kinds)
-    for (const c of index.get(key(w.type, k, wids[k]!)) ?? []) cands.add(c)
+  for (const k of kinds) {
+    const id = wids[k]
+    if (id === undefined) continue
+    for (const c of index.get(key(w.type, k, id)) ?? []) cands.add(c)
+  }
   if (cands.size === 0) return 'none'
   for (const c of cands) {
     let agree = 0,
@@ -226,6 +229,7 @@ const ID_RE: Record<IdKind, RegExp> = {
   plex: /^[0-9a-f]{24}$/,
 }
 
+// biome-ignore lint/suspicious/noExplicitAny: untrusted input, every field is validated below
 export function parsePayload(p: any): Parsed {
   if (!p || typeof p !== 'object' || p.schema !== 1)
     return { ok: false, error: 'bad_schema' }
