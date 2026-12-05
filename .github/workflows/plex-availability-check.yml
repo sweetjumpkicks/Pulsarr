@@ -22,6 +22,14 @@ jobs:
           bun-version-file: ".bun-version"
       - name: Install dependencies
         run: bun install --frozen-lockfile
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+          cache-dependency-path: docs/package-lock.json
+      - name: Install docs dependencies
+        run: npm ci --prefix docs
       - name: Regenerate OpenAPI spec and client types
         run: bun run openapi:dev
       - name: Offer regenerated files
