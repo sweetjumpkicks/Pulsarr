@@ -12,7 +12,6 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { usePlexAvailabilityCounters } from '@/features/home/hooks/usePlexAvailabilityCounters'
 import { rangeLabel } from '@/features/home/lib/range-label'
 import { formatCount, formatNumber, formatPercent } from '@/lib/format'
 import {
@@ -69,14 +68,23 @@ export function PipelineCard({
   days,
   statuses,
   instances = [],
+  availability,
 }: {
   days: number
   statuses: StatusDistribution[]
   instances?: InstanceBreakdown[]
+  /** Plex availability counters, omitted when the feature is off */
+  availability?: {
+    total: number
+    on_plex: number
+    not_on_plex: number
+    unverified: number
+    staleData: boolean
+    mode: 'off' | 'dry-run' | 'apply'
+  }
 }) {
   const segments = itemSegments(statuses)
   const total = sumOf(segments)
-  const availability = usePlexAvailabilityCounters(days)
   const rows = instances.map((instance) => {
     const placements = instanceSegments(instance)
     return { instance, segments: placements, total: sumOf(placements) }
