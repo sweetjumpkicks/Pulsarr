@@ -62,7 +62,8 @@ export function makeFulfillment(deps: FulfillmentDeps) {
   /** Read-only. A request is a candidate only if it is still "requested", matched on Plex with fresh,
    *  applied data. A stale or missing snapshot blocks the whole plan instead of guessing. */
   async function plan(): Promise<Plan> {
-    if (deps.mode !== 'apply') return { blocked: 'mode_not_apply', candidates: [] }
+    if (deps.mode !== 'apply')
+      return { blocked: 'mode_not_apply', candidates: [] }
     const rows = await deps.loadRequested()
     const states = await deps.stateFor(
       rows.map((r) => ({
@@ -162,8 +163,12 @@ export function makeFulfillment(deps: FulfillmentDeps) {
       baselineEnabled: deps.baselineMax > 0,
       baselineMax: deps.baselineMax,
       baselineCompletedAt: await getMeta(deps.db, 'baseline_completed_at'),
-      baselineUpdated: Number((await getMeta(deps.db, 'baseline_updated')) ?? 0),
-      baselineSkipped: Number((await getMeta(deps.db, 'baseline_skipped')) ?? 0),
+      baselineUpdated: Number(
+        (await getMeta(deps.db, 'baseline_updated')) ?? 0,
+      ),
+      baselineSkipped: Number(
+        (await getMeta(deps.db, 'baseline_skipped')) ?? 0,
+      ),
       baselineError: await getMeta(deps.db, 'baseline_error'),
       baselineBlocked: await getMeta(deps.db, 'baseline_blocked'),
       lastError: await getMeta(deps.db, 'fulfillment_last_error'),

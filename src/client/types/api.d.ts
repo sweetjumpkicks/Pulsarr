@@ -732,6 +732,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/plex-availability/fulfillment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plex fulfilment status
+         * @description Baseline result and the requests detected as on Plex (log only). Read-only.
+         */
+        get: operations["getPlexFulfillment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/plex-availability/fulfillment/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview the quiet baseline
+         * @description Which requests the baseline would move to notified right now. A preview only; nothing changes.
+         */
+        get: operations["getPlexFulfillmentPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/plex-availability/ingest": {
         parameters: {
             query?: never;
@@ -4169,6 +4209,33 @@ export interface components {
          * @enum {string}
          */
         PlexFriendStatus: "friend" | "server_only" | "pending_sent" | "pending_received" | "friend_only" | "self" | "managed";
+        PlexFulfillmentPlan: {
+            blocked: string | null;
+            count: number;
+            sample: {
+                id: number;
+                title: string;
+                userId: number;
+            }[];
+        };
+        PlexFulfillmentSummary: {
+            baselineEnabled: boolean;
+            baselineMax: number;
+            baselineCompletedAt: string | null;
+            baselineUpdated: number;
+            baselineSkipped: number;
+            baselineError: string | null;
+            baselineBlocked: string | null;
+            lastError: string | null;
+            auditRows: number;
+            eventCount: number;
+            recentEvents: {
+                id: number;
+                title: string;
+                userId: number | null;
+                detectedAt: string;
+            }[];
+        };
         /** @description How Plex labels are synced from user watchlists, always returned with defaults filled in */
         PlexLabelSyncConfig: {
             enabled: boolean;
@@ -7907,6 +7974,88 @@ export interface operations {
                     "application/json": {
                         success: boolean;
                         counters: components["schemas"]["PlexAvailabilityCounters"];
+                    };
+                };
+            };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Default Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPlexFulfillment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        fulfillment: components["schemas"]["PlexFulfillmentSummary"];
+                    };
+                };
+            };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Default Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPlexFulfillmentPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        plan: components["schemas"]["PlexFulfillmentPlan"];
                     };
                 };
             };

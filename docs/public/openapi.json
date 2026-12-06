@@ -3546,6 +3546,140 @@
         ],
         "description": "Plex relationship of a user to the server owner, from friends, server shares and pending requests"
       },
+      "PlexFulfillmentPlan": {
+        "type": "object",
+        "properties": {
+          "blocked": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "count": {
+            "type": "number"
+          },
+          "sample": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "number"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "userId": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "userId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "blocked",
+          "count",
+          "sample"
+        ],
+        "additionalProperties": false
+      },
+      "PlexFulfillmentSummary": {
+        "type": "object",
+        "properties": {
+          "baselineEnabled": {
+            "type": "boolean"
+          },
+          "baselineMax": {
+            "type": "number"
+          },
+          "baselineCompletedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "baselineUpdated": {
+            "type": "number"
+          },
+          "baselineSkipped": {
+            "type": "number"
+          },
+          "baselineError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "baselineBlocked": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "auditRows": {
+            "type": "number"
+          },
+          "eventCount": {
+            "type": "number"
+          },
+          "recentEvents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "number"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "userId": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "detectedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "userId",
+                "detectedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "baselineEnabled",
+          "baselineMax",
+          "baselineCompletedAt",
+          "baselineUpdated",
+          "baselineSkipped",
+          "baselineError",
+          "baselineBlocked",
+          "lastError",
+          "auditRows",
+          "eventCount",
+          "recentEvents"
+        ],
+        "additionalProperties": false
+      },
       "PlexLabelSyncConfig": {
         "type": "object",
         "properties": {
@@ -12565,6 +12699,116 @@
                   "required": [
                     "success",
                     "counters"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plex-availability/fulfillment": {
+      "get": {
+        "operationId": "getPlexFulfillment",
+        "summary": "Plex fulfilment status",
+        "tags": [
+          "Plex Availability"
+        ],
+        "description": "Baseline result and the requests detected as on Plex (log only). Read-only.",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "fulfillment": {
+                      "$ref": "#/components/schemas/PlexFulfillmentSummary"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "fulfillment"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plex-availability/fulfillment/plan": {
+      "get": {
+        "operationId": "getPlexFulfillmentPlan",
+        "summary": "Preview the quiet baseline",
+        "tags": [
+          "Plex Availability"
+        ],
+        "description": "Which requests the baseline would move to notified right now. A preview only; nothing changes.",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "plan": {
+                      "$ref": "#/components/schemas/PlexFulfillmentPlan"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "plan"
                   ],
                   "additionalProperties": false
                 }

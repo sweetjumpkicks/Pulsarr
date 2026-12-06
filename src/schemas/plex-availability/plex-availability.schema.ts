@@ -74,7 +74,9 @@ export const PlexFulfillmentPlanSchema = z
   .object({
     blocked: z.string().nullable(),
     count: z.number(),
-    sample: z.array(z.object({ id: z.number(), title: z.string(), userId: z.number() })),
+    sample: z.array(
+      z.object({ id: z.number(), title: z.string(), userId: z.number() }),
+    ),
   })
   .meta({ id: 'PlexFulfillmentPlan' })
 

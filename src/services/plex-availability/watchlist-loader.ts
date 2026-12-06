@@ -61,7 +61,15 @@ interface RequestedRow {
 export async function loadRequested(knex: Knex): Promise<Requested[]> {
   const rows = await knex('watchlist_items')
     .where({ status: 'requested' })
-    .select<RequestedRow[]>('id', 'user_id', 'key', 'title', 'type', 'guids', 'status')
+    .select<RequestedRow[]>(
+      'id',
+      'user_id',
+      'key',
+      'title',
+      'type',
+      'guids',
+      'status',
+    )
   const out: Requested[] = []
   for (const row of rows) {
     const type = (row.type ?? '').toLowerCase()
@@ -88,11 +96,13 @@ export async function loadTitles(
   if (ids.length === 0) return map
   const rows = await knex('watchlist_items')
     .whereIn('id', ids)
-    .select<Array<{ id: number | string; title: string | null; user_id: number | string }>>(
-      'id',
-      'title',
-      'user_id',
-    )
+    .select<
+      Array<{
+        id: number | string
+        title: string | null
+        user_id: number | string
+      }>
+    >('id', 'title', 'user_id')
   for (const r of rows)
     map.set(Number(r.id), { title: r.title ?? '', userId: Number(r.user_id) })
   return map

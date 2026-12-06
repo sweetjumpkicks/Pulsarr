@@ -63,14 +63,23 @@ for (const f of all) {
     fail++
   }
   if (imports.length !== 1 || imports[0] !== '@services/database.service.js') {
-    console.log('WRITER imports are not exactly the database service type:', imports)
+    console.log(
+      'WRITER imports are not exactly the database service type:',
+      imports,
+    )
     fail++
   }
-  if (!/updateWatchlistItem\(userId, key, \{ status: 'notified' \}\)/.test(code)) {
+  if (
+    !/updateWatchlistItem\(userId, key, \{ status: 'notified' \}\)/.test(code)
+  ) {
     console.log('WRITER does not make the one expected call')
     fail++
   }
-  if (/notif[a-z]*Service|sendNotification|fan-?out|apprise|discord|webhook/i.test(code.replace(/'notified'/g, ''))) {
+  if (
+    /notif[a-z]*Service|sendNotification|fan-?out|apprise|discord|webhook/i.test(
+      code.replace(/'notified'/g, ''),
+    )
+  ) {
     console.log('WRITER mentions a notification path')
     fail++
   }
