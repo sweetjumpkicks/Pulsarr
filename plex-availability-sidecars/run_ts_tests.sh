@@ -10,6 +10,6 @@ mkdir -p "$tmp/svc"
 for f in core repo service fulfillment; do
   sed -E "s#from '(\./[a-z-]+)\.js'#from '\1.ts'#" "$root/src/services/plex-availability/$f.ts" > "$tmp/svc/$f.ts"
 done
-cp "$here/tests-ts/fulfillment.test.ts" "$tmp/fulfillment.test.ts"
+cp "$here/tests-ts/fulfillment.check.ts" "$tmp/fulfillment.check.ts"
 cd "$tmp"
-node --experimental-strip-types --no-warnings --test fulfillment.test.ts
+node --experimental-strip-types --no-warnings --test fulfillment.check.ts
