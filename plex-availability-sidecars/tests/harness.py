@@ -19,7 +19,7 @@ def make_certs(d):
         sh("openssl", "req", "-newkey", "rsa:2048", "-nodes", "-keyout", prefix + "_srv.key",
            "-out", prefix + "_srv.csr", "-subj", "/CN=localhost", cwd=d)
         with open(os.path.join(d, prefix + ".ext"), "w") as f:
-            f.write("subjectAltName=DNS:localhost\nbasicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n")
+            f.write("subjectAltName=DNS:localhost,DNS:plex.test\nbasicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n")
         sh("openssl", "x509", "-req", "-in", prefix + "_srv.csr", "-CA", prefix + "_ca.pem", "-CAkey",
            prefix + "_ca.key", "-CAcreateserial", "-out", prefix + "_srv.pem", "-days", "2",
            "-extfile", prefix + ".ext", cwd=d)
@@ -178,7 +178,7 @@ class MockIngest:
 class Gateway:
     """Runs the real gateway.py as a subprocess."""
 
-    def __init__(self, tmp, plex_port, ca_file=None, host="localhost", token=TOKEN, max_body=None):
+    def __init__(self, tmp, plex_port, ca_file=None, host="localhost", token=TOKEN, max_body=None, connect_host=None):
         self.port = free_port()
         self.tokfile = os.path.join(tmp, "tok_%d" % self.port)
         if token is not None:
@@ -188,6 +188,8 @@ class Gateway:
                    GATEWAY_LISTEN_HOST="127.0.0.1", GATEWAY_LISTEN_PORT=str(self.port), UPSTREAM_TIMEOUT="5")
         if ca_file:
             env["PLEX_CA_FILE"] = ca_file
+        if connect_host:
+            env["PLEX_CONNECT_HOST"] = connect_host
         if max_body:
             env["MAX_BODY_BYTES"] = str(max_body)
         self.proc = subprocess.Popen([sys.executable, os.path.join(ROOT, "gateway", "gateway.py")], env=env,

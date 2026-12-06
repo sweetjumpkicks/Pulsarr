@@ -2,7 +2,7 @@
 # PUID/PGID, existing environment) stays exactly as it is today. NOT applied.
 services:
   pulsarr:
-    image: ghcr.io/OWNER/pulsarr-plexavail@sha256:PIN_DIGEST    # patched build of upstream v1.2.0
+    image: ghcr.io/sweetjumpkicks/pulsarr-plexavail@sha256:53c3d25f4c4ecd830cea1f5d933ece287504e49a7e76b6233f00597a9b704ec7    # patched build of upstream v1.2.0
     environment:
       PLEX_AVAILABILITY_MODE: "dry-run"                          # off | dry-run | apply | purge
       PLEX_AVAILABILITY_SECRET_FILE: /run/avail/ingest_secret

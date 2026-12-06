@@ -156,6 +156,24 @@ class TlsAndSecrets(unittest.TestCase):
         finally:
             gw.stop()
 
+    def test_connect_host_is_separate_from_the_verified_name(self):
+        # plex.test does not resolve; the connection goes to 127.0.0.1 but the certificate is checked for plex.test
+        gw = h.Gateway(TMP, MOCK.port, ca_file=os.path.join(TMP, "good_ca.pem"), host="plex.test", connect_host="127.0.0.1")
+        try:
+            self.assertEqual(gw.get("/sections")[0], 200)
+        finally:
+            gw.stop()
+
+    def test_connect_host_never_weakens_verification(self):
+        # connecting to a reachable name must not make a certificate for a different name acceptable
+        gw = h.Gateway(TMP, MOCK.port, ca_file=os.path.join(TMP, "good_ca.pem"), host="other.example", connect_host="localhost")
+        try:
+            before = len(MOCK.state.requests)
+            self.assertEqual(gw.get("/sections")[0], 502)
+            self.assertEqual(len(MOCK.state.requests), before)
+        finally:
+            gw.stop()
+
     def test_missing_or_malformed_token_fails_closed(self):
         for tok in (None, "short", "has space in it 1234567890"):
             gw = h.Gateway(TMP, MOCK.port, ca_file=os.path.join(TMP, "good_ca.pem"), token=tok)

@@ -18,6 +18,7 @@ import http.client
 import http.server
 import os
 import re
+import socket
 import socketserver
 import ssl
 import sys
@@ -25,6 +26,9 @@ import threading
 import time
 
 PLEX_HOST = os.environ.get("PLEX_DIRECT_HOST", "")
+# Where to open the TCP connection. Defaults to PLEX_HOST. Set it to the relay's service name when the network
+# cannot resolve the plex.direct name. TLS is still verified against PLEX_HOST, never against this name.
+CONNECT_HOST = os.environ.get("PLEX_CONNECT_HOST") or PLEX_HOST
 PLEX_PORT = int(os.environ.get("PLEX_PORT", "32400"))
 TOKEN_FILE = os.environ.get("PLEX_TOKEN_FILE", "/secrets/plex_token")
 CA_FILE = os.environ.get("PLEX_CA_FILE") or None
@@ -65,6 +69,18 @@ def tls_context():
     ctx.minimum_version = ssl.TLSVersion.TLSv1_2
     assert ctx.verify_mode == ssl.CERT_REQUIRED and ctx.check_hostname
     return ctx
+
+
+class PlexConnection(http.client.HTTPSConnection):
+    """Connects to CONNECT_HOST but verifies the certificate and sends SNI/Host for PLEX_HOST."""
+
+    def connect(self):
+        sock = socket.create_connection((CONNECT_HOST, self.port), self.timeout)
+        try:
+            self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+        except Exception:
+            sock.close()
+            raise
 
 
 def map_target(target):
@@ -148,7 +164,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         t0 = time.time()
         conn = None
         try:
-            conn = http.client.HTTPSConnection(PLEX_HOST, PLEX_PORT, timeout=UPSTREAM_TIMEOUT, context=tls_context())
+            conn = PlexConnection(PLEX_HOST, PLEX_PORT, timeout=UPSTREAM_TIMEOUT, context=tls_context())
             conn.request("GET", upstream_path, headers=headers)  # literal method, never client-chosen
             resp = conn.getresponse()
             if resp.status != 200:
@@ -180,6 +196,8 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 def main():
     if not PLEX_HOST or "/" in PLEX_HOST or ":" in PLEX_HOST:
         sys.exit("PLEX_DIRECT_HOST must be a bare hostname")
+    if "/" in CONNECT_HOST or ":" in CONNECT_HOST:
+        sys.exit("PLEX_CONNECT_HOST must be a bare hostname")
     srv = Server((LISTEN_HOST, LISTEN_PORT), Handler)
     log("listening on %s:%d upstream=%s:%d" % (LISTEN_HOST, LISTEN_PORT, PLEX_HOST, PLEX_PORT))
     srv.serve_forever()

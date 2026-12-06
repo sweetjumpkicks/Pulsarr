@@ -4,8 +4,8 @@
 | Component | Plex token | Pulsarr credential | Route to Plex | Route to Pulsarr | Writable state |
 |---|---|---|---|---|---|
 | plex-gateway | YES (non-owner, read scope) | none | only via forwarder | none | `/secrets` volume |
-| plex-forwarder | none | none | one hard-wired host:port (L4 only) | none | none |
-| availability-worker | none | scoped ingest secret (write-only, one URL) | none | ingest URL only | `/ingest-secret` volume |
+| plex-relay | none | none | one hard-wired host:port (L4 only) | none | none |
+| plex-worker | none | scoped ingest secret (write-only, one URL) | none | ingest URL only | `/ingest-secret` volume |
 | Pulsarr (patched) | owner token (pre-existing) | n/a | yes (pre-existing code) | n/a | existing data + 2 additive tables |
 
 ## Technically enforced (independent of application logic)

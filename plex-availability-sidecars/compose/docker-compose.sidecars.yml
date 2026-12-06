@@ -9,7 +9,6 @@
 name: plex-availability
 
 x-hardened: &hardened
-  read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
   restart: unless-stopped
@@ -19,9 +18,10 @@ x-hardened: &hardened
   tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
 
 services:
-  plex-forwarder:
+  plex-relay:
     <<: *hardened
-    image: alpine/socat@sha256:PIN_DIGEST
+    read_only: true
+    image: alpine/socat@sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771
     command: ["TCP-LISTEN:32400,fork,reuseaddr,max-children=8", "TCP:192.168.20.100:32400"]
     networks:
       gw-net:
@@ -31,25 +31,29 @@ services:
 
   plex-gateway:
     <<: *hardened
-    image: ghcr.io/OWNER/plex-availability-sidecars@sha256:PIN_DIGEST
+    image: ghcr.io/sweetjumpkicks/plex-availability-sidecars@sha256:a75f4846b04e5355536bd2d458fc1ea6c3b905b4a7021136f8c0cefab3f85f66
     command: ["python", "/app/gateway/gateway.py"]
     environment:
       PLEX_DIRECT_HOST: "192-168-20-100.5aab46812281406a8f73fa94b9c1bb10.plex.direct"
+      PLEX_CONNECT_HOST: "plex-relay"      # CasaOS drops network aliases, so connect by service name; TLS is still verified for PLEX_DIRECT_HOST
       PLEX_PORT: "32400"
       PLEX_TOKEN_FILE: /secrets/plex_token
-    volumes:
-      - plex_token:/secrets
+    # APPROVED EXCEPTION, gateway only: this service has no read-only-root setting, unlike the other two.
+    # CasaOS did not apply any tmpfs or volume for /secrets, so the token folder lives in the container's own storage. /secrets is owned by the service user (mode 700); every other
+    # path in the image is root-owned, so that user cannot write anywhere else. Capabilities stay dropped, there is
+    # no route out, and the token survives container restarts. It is lost if the app is removed or re-created.
     networks: [gw-net]
-    depends_on: [plex-forwarder]
+    depends_on: [plex-relay]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
       interval: 30s
       timeout: 5s
       retries: 3
 
-  availability-worker:
+  plex-worker:
     <<: *hardened
-    image: ghcr.io/OWNER/plex-availability-sidecars@sha256:PIN_DIGEST
+    read_only: true
+    image: ghcr.io/sweetjumpkicks/plex-availability-sidecars@sha256:a75f4846b04e5355536bd2d458fc1ea6c3b905b4a7021136f8c0cefab3f85f66
     command: ["python", "/app/worker/worker.py"]
     environment:
       GATEWAY_URL: "http://plex-gateway:8080"
@@ -73,6 +77,12 @@ networks:
   egress: {}
 
 volumes:
-  plex_token: {}
   ingest_secret:
     name: plex-avail-ingest-secret
+
+# CasaOS opens "Terminal & Logs" on the first service by name, and ignored `main`. The services are named
+# plex-gateway < plex-relay < plex-worker so the gateway, the only container that needs a terminal, sorts first.
+x-casaos:
+  main: plex-gateway
+  title:
+    en_us: Plex availability

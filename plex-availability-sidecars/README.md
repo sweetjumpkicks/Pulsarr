@@ -3,11 +3,13 @@
 Adds an additive "On Plex / Not on Plex / Unverified" signal to Pulsarr. It never changes request status, history, timestamps or
 notifications, never writes to Plex, never touches Radarr/Sonarr, never mounts media, never touches NOMAD.
 
-STATUS: built and tested with mocks. NOTHING is deployed. The Pulsarr-side bindings and UI are NOT written yet (they need the v1.2.0 source;
-see `docs/PULSARR_PATCH.md`). Every production step below needs your explicit approval.
+STATUS: the Pulsarr patch is written (`pulsarr-patch/plexavail-v1.2.0.patch`, on the fork branch `sweetjumpkicks/Pulsarr:plex-availability`),
+passes upstream CI (lint, typecheck, full test suite, build) and a CI check that the original image still starts on a data volume the patched
+image has used. Both images are published by digest and pinned in `compose/`. NOTHING is installed on the server yet. Every production step
+below needs your explicit approval.
 
 ```
-Plex <-TLS verified- plex-forwarder <- gw-net(internal) <- plex-gateway   <- gw-net <- availability-worker
+Plex <-TLS verified- plex-relay <- gw-net(internal) <- plex-gateway   <- gw-net <- plex-worker
  (192.168.20.100)    one host:port      no route out       token holder                no token, no route out
                                                                                         |  avail-link (internal)
                                                                                         v  scoped secret, one URL
@@ -81,7 +83,7 @@ statistics and request history are unchanged.
 (rules to be written and reviewed with you then). Re-run step 5. Optionally remove the forwarder.
 
 ## Rollback (never restores an old database)
-1. Pause: stop `availability-worker`. Pulsarr keeps its last data and marks it stale after 15 minutes; nothing is claimed unavailable.
+1. Pause: stop `plex-worker`. Pulsarr keeps its last data and marks it stale after 15 minutes; nothing is claimed unavailable.
 2. Disable: `PLEX_AVAILABILITY_MODE=off`, restart Pulsarr: badges, counters and routes disappear; stock behaviour.
 3. Original image: set `lakker/pulsarr@sha256:<original digest>` on the same volume. Tables are created at runtime, not by Pulsarr migrations,
    so the original image should start normally (UNVERIFIED until script section C is read). For a clean DB, run one start with
