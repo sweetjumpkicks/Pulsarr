@@ -66,9 +66,6 @@ export async function ensureSchema(db: Db): Promise<void> {
   await db.run(`CREATE TABLE IF NOT EXISTS plex_availability_fulfilled (
     watchlist_item_id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, item_key TEXT NOT NULL,
     prev_status TEXT NOT NULL, new_status TEXT NOT NULL, action TEXT NOT NULL, at TEXT NOT NULL)`)
-  // "Would notify" detections. Stage 2 only records; nothing is sent.
-  await db.run(`CREATE TABLE IF NOT EXISTS plex_availability_events (
-    watchlist_item_id INTEGER PRIMARY KEY, detected_at TEXT NOT NULL)`)
 }
 
 export async function dropSchema(db: Db): Promise<void> {
@@ -242,51 +239,9 @@ export async function removeFulfilled(db: Db, id: number): Promise<void> {
   )
 }
 
-export async function fulfilledIds(db: Db): Promise<Set<number>> {
-  const rows = await db.all<{ watchlist_item_id: number }>(
-    `SELECT watchlist_item_id FROM plex_availability_fulfilled`,
-  )
-  return new Set(rows.map((r) => Number(r.watchlist_item_id)))
-}
-
-export async function insertEvent(
-  db: Db,
-  id: number,
-  atIso: string,
-): Promise<void> {
-  await db.run(
-    `INSERT INTO plex_availability_events (watchlist_item_id, detected_at) VALUES (?, ?) ON CONFLICT(watchlist_item_id) DO NOTHING`,
-    [id, atIso],
-  )
-}
-
-export async function eventIds(db: Db): Promise<Set<number>> {
-  const rows = await db.all<{ watchlist_item_id: number }>(
-    `SELECT watchlist_item_id FROM plex_availability_events`,
-  )
-  return new Set(rows.map((r) => Number(r.watchlist_item_id)))
-}
-
-export async function recentEvents(
-  db: Db,
-  limit: number,
-): Promise<Array<{ watchlist_item_id: number; detected_at: string }>> {
-  const rows = await db.all<{
-    watchlist_item_id: number
-    detected_at: string
-  }>(
-    `SELECT watchlist_item_id, detected_at FROM plex_availability_events ORDER BY detected_at DESC, watchlist_item_id DESC LIMIT ?`,
-    [limit],
-  )
-  return rows.map((r) => ({
-    watchlist_item_id: Number(r.watchlist_item_id),
-    detected_at: r.detected_at,
-  }))
-}
-
 export async function countRows(
   db: Db,
-  table: 'plex_availability_events' | 'plex_availability_fulfilled',
+  table: 'plex_availability_fulfilled',
 ): Promise<number> {
   const rows = await db.all<{ n: number | string }>(
     `SELECT COUNT(*) AS n FROM ${table}`,

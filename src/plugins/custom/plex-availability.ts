@@ -30,10 +30,10 @@ function readMode(value: string | undefined): EnvMode {
  * PLEX_AVAILABILITY_MODE: off (default) | dry-run | apply | purge
  * `purge` drops the feature tables and then behaves as off.
  *
- * PLEX_AVAILABILITY_BASELINE_MAX (default 0 = off): one-time quiet baseline. When set to N and the mode is
- * `apply`, requests still "requested" that are on Plex are moved to "notified" through Pulsarr's own
- * persistence method, but only if there are at most N of them. Nothing is sent. Afterwards new on-Plex
- * requests are only recorded ("would notify"), never acted on.
+ * PLEX_AVAILABILITY_AUTOCOMPLETE (default off; set to true): with mode `apply`, a request that is still
+ * "requested" and is found on Plex is marked completed ("notified") through Pulsarr's own persistence
+ * method. Nothing is sent. PLEX_AVAILABILITY_AUTOCOMPLETE_MAX (default 25) is the most it will change at once;
+ * if more are waiting it stops and reports instead.
  */
 const plexAvailabilityPlugin: FastifyPluginAsync = async (fastify) => {
   const mode = readMode(process.env.PLEX_AVAILABILITY_MODE)
@@ -57,16 +57,21 @@ const plexAvailabilityPlugin: FastifyPluginAsync = async (fastify) => {
   })
   await service.init()
 
-  const baselineMax = Math.max(
-    0,
-    Math.floor(Number(process.env.PLEX_AVAILABILITY_BASELINE_MAX ?? '0')) || 0,
+  const autoComplete = ['true', '1', 'yes'].includes(
+    (process.env.PLEX_AVAILABILITY_AUTOCOMPLETE ?? '').trim().toLowerCase(),
+  )
+  const maxPerCycle = Math.max(
+    1,
+    Math.floor(Number(process.env.PLEX_AVAILABILITY_AUTOCOMPLETE_MAX ?? '25')) ||
+      25,
   )
   const effectiveMode = mode === 'purge' ? 'off' : mode
   const fulfillment = makeFulfillment({
     db: writeGuard(db),
     mode: effectiveMode,
     now: () => Date.now(),
-    baselineMax,
+    autoComplete,
+    maxPerCycle,
     loadRequested: () => loadRequested(fastify.db.knex),
     stateFor: (items) => service.stateFor(items),
     markNotified: makeNotifiedWriter(fastify.db),

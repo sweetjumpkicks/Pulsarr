@@ -44,24 +44,14 @@ export const PlexAvailabilityCountersResponseSchema = z.object({
 
 export const PlexFulfillmentSummarySchema = z
   .object({
-    baselineEnabled: z.boolean(),
-    baselineMax: z.number(),
-    baselineCompletedAt: z.string().nullable(),
-    baselineUpdated: z.number(),
-    baselineSkipped: z.number(),
-    baselineError: z.string().nullable(),
-    baselineBlocked: z.string().nullable(),
+    autoComplete: z.boolean(),
+    maxPerCycle: z.number(),
+    lastRunAt: z.string().nullable(),
+    lastRunCompleted: z.number(),
+    completedTotal: z.number(),
+    blocked: z.string().nullable(),
+    refused: z.string().nullable(),
     lastError: z.string().nullable(),
-    auditRows: z.number(),
-    eventCount: z.number(),
-    recentEvents: z.array(
-      z.object({
-        id: z.number(),
-        title: z.string(),
-        userId: z.number().nullable(),
-        detectedAt: z.string(),
-      }),
-    ),
   })
   .meta({ id: 'PlexFulfillmentSummary' })
 

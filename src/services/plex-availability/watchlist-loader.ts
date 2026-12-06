@@ -86,24 +86,3 @@ export async function loadRequested(knex: Knex): Promise<Requested[]> {
   }
   return out
 }
-
-/** SELECT-only. Titles and owners for the given request ids, for display. */
-export async function loadTitles(
-  knex: Knex,
-  ids: number[],
-): Promise<Map<number, { title: string; userId: number }>> {
-  const map = new Map<number, { title: string; userId: number }>()
-  if (ids.length === 0) return map
-  const rows = await knex('watchlist_items')
-    .whereIn('id', ids)
-    .select<
-      Array<{
-        id: number | string
-        title: string | null
-        user_id: number | string
-      }>
-    >('id', 'title', 'user_id')
-  for (const r of rows)
-    map.set(Number(r.id), { title: r.title ?? '', userId: Number(r.user_id) })
-  return map
-}

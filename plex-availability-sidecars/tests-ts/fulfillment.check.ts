@@ -74,7 +74,7 @@ function snapshotOfOtherTables(sqlite: DatabaseSync, skipStatus = false): string
   )
 }
 
-async function setup(opts: { baselineMax?: number; mode?: Mode; markResult?: (id: number) => boolean | 'throw' } = {}) {
+async function setup(opts: { autoComplete?: boolean; maxPerCycle?: number; mode?: Mode; markResult?: (id: number) => boolean | 'throw' } = {}) {
   const sqlite = new DatabaseSync(':memory:')
   seed(sqlite)
   const raw = sqliteDb(sqlite)
@@ -116,7 +116,8 @@ async function setup(opts: { baselineMax?: number; mode?: Mode; markResult?: (id
     db: writeGuard(raw),
     mode,
     now: () => now,
-    baselineMax: opts.baselineMax ?? 0,
+    autoComplete: opts.autoComplete ?? false,
+    maxPerCycle: opts.maxPerCycle ?? 25,
     loadRequested,
     stateFor: (items) => svc.stateFor(items),
     markNotified,
@@ -128,20 +129,19 @@ async function setup(opts: { baselineMax?: number; mode?: Mode; markResult?: (id
   return { sqlite, raw, svc, fulfillment, clock, markCalls, statuses, logs, loadWatchlist }
 }
 
-test('baseline disabled by default: nothing changes, nothing is recorded', async () => {
-  const t = await setup({ baselineMax: 0 })
+test('off by default: nothing changes, even with fresh data on Plex', async () => {
+  const t = await setup({ autoComplete: false })
   const before = snapshotOfOtherTables(t.sqlite)
   assert.equal((await t.svc.ingest(snap(BASE))).code, 200)
   assert.equal(snapshotOfOtherTables(t.sqlite), before)
   assert.equal(t.markCalls.length, 0)
   const s = await t.fulfillment.summary()
-  assert.equal(s.baselineCompletedAt, null)
-  assert.equal(s.eventCount, 0)
-  assert.equal(s.auditRows, 0)
+  assert.equal(s.autoComplete, false)
+  assert.equal(s.completedTotal, 0)
 })
 
 test('plan previews exactly the requested + on-Plex rows and changes nothing', async () => {
-  const t = await setup({ baselineMax: 0 })
+  const t = await setup()
   await t.svc.ingest(snap(BASE))
   const before = snapshotOfOtherTables(t.sqlite)
   const p = await t.fulfillment.plan()
@@ -150,52 +150,58 @@ test('plan previews exactly the requested + on-Plex rows and changes nothing', a
   assert.equal(snapshotOfOtherTables(t.sqlite), before)
 })
 
-test('baseline moves only the matching requested rows to notified, once, and sends nothing', async () => {
-  const t = await setup({ baselineMax: 10 })
+test('on: completes only the matching requested rows, touches nothing else, sends nothing', async () => {
+  const t = await setup({ autoComplete: true })
   const notificationsBefore = JSON.stringify(t.sqlite.prepare('SELECT * FROM notifications').all())
   await t.svc.ingest(snap(BASE))
   assert.deepEqual(t.statuses(), { 1: 'notified', 2: 'notified', 3: 'notified', 4: 'notified', 5: 'requested', 6: 'requested', 7: 'pending', 8: 'grabbed' })
   assert.equal(JSON.stringify(t.sqlite.prepare('SELECT * FROM notifications').all()), notificationsBefore)
   const s = await t.fulfillment.summary()
-  assert.equal(s.baselineUpdated, 3)
-  assert.equal(s.auditRows, 3)
-  assert.ok(s.baselineCompletedAt)
-  // second snapshot must not run the baseline again
-  const calls = t.markCalls.length
-  await t.svc.ingest(snap(BASE, 2))
-  assert.equal(t.markCalls.length, calls)
+  assert.equal(s.lastRunCompleted, 3)
+  assert.equal(s.completedTotal, 3)
+  assert.equal(s.blocked, null)
+  // history was written for exactly the three changed rows
+  assert.equal((sqliteCount(t.sqlite, 'watchlist_status_history')), 3)
 })
 
-test('baseline refuses when there are more candidates than the operator allowed', async () => {
-  const t = await setup({ baselineMax: 2 })
+test('a request added to Plex later is completed on the next snapshot; others stay', async () => {
+  const t = await setup({ autoComplete: true })
+  await t.svc.ingest(snap(BASE))
+  assert.equal(t.statuses()[5], 'requested')
+  await t.svc.ingest(snap([...BASE, plex('m@1', 'movie', { tmdb: '999' })], 2))
+  assert.equal(t.statuses()[5], 'notified')
+  assert.equal(t.statuses()[6], 'requested') // no ids: never guessed
+  assert.equal((await t.fulfillment.summary()).completedTotal, 4)
+})
+
+test('refuses to change more than the cap in one go, and says so', async () => {
+  const t = await setup({ autoComplete: true, maxPerCycle: 2 })
   const before = snapshotOfOtherTables(t.sqlite)
   await t.svc.ingest(snap(BASE))
   assert.equal(snapshotOfOtherTables(t.sqlite), before)
   assert.equal(t.markCalls.length, 0)
   const s = await t.fulfillment.summary()
-  assert.equal(s.baselineError, 'over_max:3>2')
-  assert.equal(s.baselineCompletedAt, null)
+  assert.equal(s.refused, 'over_cap:3>2')
+  assert.equal(s.completedTotal, 0)
 })
 
-test('stale or missing data blocks the baseline instead of guessing', async () => {
-  const t = await setup({ baselineMax: 10 })
+test('stale or missing data blocks it instead of guessing', async () => {
+  const t = await setup({ autoComplete: true })
   await t.fulfillment.afterIngest() // no snapshot yet
   assert.equal(t.markCalls.length, 0)
-  assert.equal((await t.fulfillment.summary()).baselineBlocked, 'no_snapshot')
-  await t.svc.ingest(snap(BASE)) // runs the baseline immediately; use a fresh one for the stale case
-  const u = await setup({ baselineMax: 10 })
-  // store a snapshot without triggering the hook, then let it go stale
-  u.svc.setOnApplied(async () => {})
+  assert.equal((await t.fulfillment.summary()).blocked, 'no_snapshot')
+  const u = await setup({ autoComplete: true })
+  u.svc.setOnApplied(async () => {}) // store a snapshot without acting, then let it go stale
   await u.svc.ingest(snap(BASE))
   u.clock.advance(16 * 60_000)
   await u.fulfillment.afterIngest()
   assert.equal(u.markCalls.length, 0)
-  assert.equal((await u.fulfillment.summary()).baselineBlocked, 'stale')
+  assert.equal((await u.fulfillment.summary()).blocked, 'stale')
 })
 
 test('dry-run and off modes never act', async () => {
   for (const mode of ['dry-run', 'off'] as Mode[]) {
-    const t = await setup({ baselineMax: 10, mode })
+    const t = await setup({ autoComplete: true, mode })
     const before = snapshotOfOtherTables(t.sqlite)
     await t.svc.ingest(snap(BASE))
     await t.fulfillment.afterIngest()
@@ -205,36 +211,27 @@ test('dry-run and off modes never act', async () => {
 })
 
 test('a failed or throwing write is skipped, audited correctly, and does not stop the rest', async () => {
-  const t = await setup({ baselineMax: 10, markResult: (id) => (id === 1 ? false : id === 2 ? 'throw' : true) })
+  const t = await setup({ autoComplete: true, markResult: (id) => (id === 1 ? false : id === 2 ? 'throw' : true) })
   assert.equal((await t.svc.ingest(snap(BASE))).code, 200)
   assert.deepEqual([t.statuses()[1], t.statuses()[2], t.statuses()[4]], ['requested', 'requested', 'notified'])
   const s = await t.fulfillment.summary()
-  assert.equal(s.baselineUpdated, 1)
-  assert.equal(s.baselineSkipped, 2)
-  assert.equal(s.auditRows, 1) // only the row that really changed is in the audit
+  assert.equal(s.lastRunCompleted, 1)
+  assert.equal(s.completedTotal, 1) // only the row that really changed is in the audit
 })
 
-test('after the baseline, newly on-Plex requests are only logged; status never changes', async () => {
-  const t = await setup({ baselineMax: 10 })
+test('running again does not touch anything already completed', async () => {
+  const t = await setup({ autoComplete: true })
   await t.svc.ingest(snap(BASE))
-  const statusesAfterBaseline = JSON.stringify(t.statuses())
   const calls = t.markCalls.length
-  // item 5 (tmdb 999) now appears in Plex
-  await t.svc.ingest(snap([...BASE, plex('m@1', 'movie', { tmdb: '999' })], 2))
-  assert.equal(JSON.stringify(t.statuses()), statusesAfterBaseline)
+  await t.svc.ingest(snap(BASE, 2))
   assert.equal(t.markCalls.length, calls)
-  let s = await t.fulfillment.summary()
-  assert.equal(s.eventCount, 1)
-  assert.equal(s.recentEvents[0].watchlist_item_id, 5)
-  await t.svc.ingest(snap([...BASE, plex('m@1', 'movie', { tmdb: '999' })], 3))
-  s = await t.fulfillment.summary()
-  assert.equal(s.eventCount, 1) // no duplicates
+  assert.equal((await t.fulfillment.summary()).lastRunCompleted, 0)
 })
 
 test('an error in the follow-up step never fails the ingest and is recorded', async () => {
-  const t = await setup({ baselineMax: 10 })
+  const t = await setup({ autoComplete: true })
   const bad = makeFulfillment({
-    db: writeGuard(t.raw), mode: 'apply', now: () => 1, baselineMax: 10,
+    db: writeGuard(t.raw), mode: 'apply', now: () => 1, autoComplete: true, maxPerCycle: 25,
     loadRequested: async () => { throw new Error('db down') },
     stateFor: async () => [], markNotified: async () => true,
     log: { info() {}, warn() {} },
@@ -245,9 +242,13 @@ test('an error in the follow-up step never fails the ingest and is recorded', as
 })
 
 test('the write guard still blocks every write outside this feature', async () => {
-  const t = await setup({ baselineMax: 10 })
+  const t = await setup({ autoComplete: true })
   const g = writeGuard(t.raw)
   await assert.rejects(g.run("UPDATE watchlist_items SET status = 'notified'"))
   await assert.rejects(g.run('DELETE FROM notifications'))
   await g.run("INSERT INTO plex_availability_meta (k, v) VALUES ('x', '1') ON CONFLICT(k) DO NOTHING")
 })
+
+function sqliteCount(sqlite: DatabaseSync, table: string): number {
+  return Number((sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n)
+}

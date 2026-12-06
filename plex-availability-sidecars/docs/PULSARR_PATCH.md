@@ -28,26 +28,21 @@ No existing status, timestamp, notification or setting is written by this code.
 - Required in CI before any deployment: `bun install`, `bun run openapi:dev` (regenerates `api.d.ts`, which the client code relies on), typecheck, lint, the upstream test suite, and a build.
 - Not done: availability filter on the per-user watchlist page (the pill does show there).
 
-## Fulfilment: quiet baseline, then log-only detection
+## Auto-complete (optional, off by default)
 
-Nothing here sends a notification. Both stages are off until the operator opts in.
+When a request is still `requested` and is found on Plex, mark it completed. Nothing is sent to anyone.
 
-**Stage 1, quiet baseline (one time).** Set `PLEX_AVAILABILITY_BASELINE_MAX=N` (default 0 = off) with
-`PLEX_AVAILABILITY_MODE=apply`. On the next fresh snapshot, requests that are still `requested` and currently
-on Plex are moved to `notified`, but only if there are at most N of them (otherwise nothing changes and
-`baselineError` says why). It runs once; a completion marker stops it from repeating. Preview first with
-`GET /v1/plex-availability/fulfillment/plan` (read-only). Stale or missing data blocks it.
+- Turn it on with `PLEX_AVAILABILITY_AUTOCOMPLETE=true` together with `PLEX_AVAILABILITY_MODE=apply`.
+- `PLEX_AVAILABILITY_AUTOCOMPLETE_MAX` (default 25) is the most it will change in one go. If more are waiting
+  it changes nothing and reports `refused` instead, so a mistake cannot mass-change your requests.
+- It acts only on fresh data. Stale or missing data blocks it (`blocked`), so a Plex outage never completes anything.
+- Preview any time, read-only: `GET /v1/plex-availability/fulfillment/plan`. Status: `GET /v1/plex-availability/fulfillment`.
 
-**How a status changes.** Through exactly one call, `updateWatchlistItem(userId, key, { status: 'notified' })`
-in `fulfillment-writer.ts`, Pulsarr's own persistence method. It moves a status forward only, writes the status
-history and the row timestamp, and does not call any notification code. `test/glue-static.mjs` fails the build
-if that file does anything else, if any other file in the feature changes a status, or if any file imports a
-notification service. Every row changed is recorded in `plex_availability_fulfilled` (audit).
+**How a status changes.** Through exactly one call, `updateWatchlistItem(userId, key, { status: 'notified' })` in
+`fulfillment-writer.ts`: Pulsarr's own persistence method, which moves a status forward only, writes the status
+history and the row timestamp, and calls no notification code. `test/glue-static.mjs` fails the build if that file
+does anything else, if any other file in the feature changes a status, or if any file imports a notification
+service. Every row changed is recorded in `plex_availability_fulfilled`.
 
-**Not reversible by this feature.** Pulsarr never moves a status backwards, so undoing the baseline means
-restoring a backup of the data folder. Take a fresh backup immediately before turning the baseline on.
-
-**Stage 2, detect only.** After the baseline, a request that becomes on Plex while still `requested` is recorded in
-`plex_availability_events` ("would notify"). The status is not changed. See `GET /v1/plex-availability/fulfillment`.
-
-**Not built yet:** sending anything. That would be a separate, explicit, off-by-default step.
+**Not reversible by this feature.** Pulsarr never moves a status backwards, so undoing it means restoring a
+backup of the data folder. Back up first.

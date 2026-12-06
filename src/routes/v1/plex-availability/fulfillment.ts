@@ -3,7 +3,6 @@ import {
   PlexFulfillmentPlanResponseSchema,
   PlexFulfillmentSummaryResponseSchema,
 } from '@schemas/plex-availability/plex-availability.schema.js'
-import { loadTitles } from '@services/plex-availability/watchlist-loader.js'
 import { logRouteError } from '@utils/route-errors.js'
 import type { FastifyPluginAsyncZodOpenApi } from 'fastify-zod-openapi'
 
@@ -16,7 +15,7 @@ const plugin: FastifyPluginAsyncZodOpenApi = async (fastify) => {
         summary: 'Plex fulfilment status',
         operationId: 'getPlexFulfillment',
         description:
-          'Baseline result and the requests detected as on Plex (log only). Read-only.',
+          'Whether auto-complete is on, what it last did, and anything that stopped it. Read-only.',
         response: {
           200: PlexFulfillmentSummaryResponseSchema,
           500: ErrorSchema,
@@ -26,31 +25,9 @@ const plugin: FastifyPluginAsyncZodOpenApi = async (fastify) => {
     },
     async (request, reply) => {
       try {
-        const s = await fastify.plexFulfillment.summary(50)
-        const titles = await loadTitles(
-          fastify.db.knex,
-          s.recentEvents.map((e) => e.watchlist_item_id),
-        )
         return {
           success: true,
-          fulfillment: {
-            baselineEnabled: s.baselineEnabled,
-            baselineMax: s.baselineMax,
-            baselineCompletedAt: s.baselineCompletedAt,
-            baselineUpdated: s.baselineUpdated,
-            baselineSkipped: s.baselineSkipped,
-            baselineError: s.baselineError,
-            baselineBlocked: s.baselineBlocked,
-            lastError: s.lastError,
-            auditRows: s.auditRows,
-            eventCount: s.eventCount,
-            recentEvents: s.recentEvents.map((e) => ({
-              id: e.watchlist_item_id,
-              title: titles.get(e.watchlist_item_id)?.title ?? '',
-              userId: titles.get(e.watchlist_item_id)?.userId ?? null,
-              detectedAt: e.detected_at,
-            })),
-          },
+          fulfillment: await fastify.plexFulfillment.summary(),
         }
       } catch (error) {
         logRouteError(fastify.log, request, error, {
@@ -65,10 +42,10 @@ const plugin: FastifyPluginAsyncZodOpenApi = async (fastify) => {
     '/fulfillment/plan',
     {
       schema: {
-        summary: 'Preview the quiet baseline',
+        summary: 'Preview auto-complete',
         operationId: 'getPlexFulfillmentPlan',
         description:
-          'Which requests the baseline would move to notified right now. A preview only; nothing changes.',
+          'Which requests auto-complete would mark completed right now. A preview only; nothing changes.',
         response: {
           200: PlexFulfillmentPlanResponseSchema,
           500: ErrorSchema,
