@@ -3592,31 +3592,31 @@
       "PlexFulfillmentSummary": {
         "type": "object",
         "properties": {
-          "baselineEnabled": {
+          "autoComplete": {
             "type": "boolean"
           },
-          "baselineMax": {
+          "maxPerCycle": {
             "type": "number"
           },
-          "baselineCompletedAt": {
+          "lastRunAt": {
             "type": [
               "string",
               "null"
             ]
           },
-          "baselineUpdated": {
+          "lastRunCompleted": {
             "type": "number"
           },
-          "baselineSkipped": {
+          "completedTotal": {
             "type": "number"
           },
-          "baselineError": {
+          "blocked": {
             "type": [
               "string",
               "null"
             ]
           },
-          "baselineBlocked": {
+          "refused": {
             "type": [
               "string",
               "null"
@@ -3627,56 +3627,17 @@
               "string",
               "null"
             ]
-          },
-          "auditRows": {
-            "type": "number"
-          },
-          "eventCount": {
-            "type": "number"
-          },
-          "recentEvents": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "number"
-                },
-                "title": {
-                  "type": "string"
-                },
-                "userId": {
-                  "type": [
-                    "number",
-                    "null"
-                  ]
-                },
-                "detectedAt": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "id",
-                "title",
-                "userId",
-                "detectedAt"
-              ],
-              "additionalProperties": false
-            }
           }
         },
         "required": [
-          "baselineEnabled",
-          "baselineMax",
-          "baselineCompletedAt",
-          "baselineUpdated",
-          "baselineSkipped",
-          "baselineError",
-          "baselineBlocked",
-          "lastError",
-          "auditRows",
-          "eventCount",
-          "recentEvents"
+          "autoComplete",
+          "maxPerCycle",
+          "lastRunAt",
+          "lastRunCompleted",
+          "completedTotal",
+          "blocked",
+          "refused",
+          "lastError"
         ],
         "additionalProperties": false
       },
@@ -12735,7 +12696,7 @@
         "tags": [
           "Plex Availability"
         ],
-        "description": "Baseline result and the requests detected as on Plex (log only). Read-only.",
+        "description": "Whether auto-complete is on, what it last did, and anything that stopped it. Read-only.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -12786,11 +12747,11 @@
     "/v1/plex-availability/fulfillment/plan": {
       "get": {
         "operationId": "getPlexFulfillmentPlan",
-        "summary": "Preview the quiet baseline",
+        "summary": "Preview auto-complete",
         "tags": [
           "Plex Availability"
         ],
-        "description": "Which requests the baseline would move to notified right now. A preview only; nothing changes.",
+        "description": "Which requests auto-complete would mark completed right now. A preview only; nothing changes.",
         "responses": {
           "200": {
             "description": "Default Response",

@@ -119,7 +119,9 @@ export function makeFulfillment(deps: FulfillmentDeps) {
       }
       await setMeta(deps.db, 'last_run_completed', String(done))
       if (done > 0)
-        deps.log.info(`Plex availability auto-complete: ${done} request(s) completed`)
+        deps.log.info(
+          `Plex availability auto-complete: ${done} request(s) completed`,
+        )
       await clearMeta(deps.db, 'fulfillment_last_error')
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'unknown'
@@ -137,7 +139,9 @@ export function makeFulfillment(deps: FulfillmentDeps) {
       autoComplete: deps.autoComplete,
       maxPerCycle: deps.maxPerCycle,
       lastRunAt: await getMeta(deps.db, 'last_run_at'),
-      lastRunCompleted: Number((await getMeta(deps.db, 'last_run_completed')) ?? 0),
+      lastRunCompleted: Number(
+        (await getMeta(deps.db, 'last_run_completed')) ?? 0,
+      ),
       completedTotal: await countRows(deps.db, 'plex_availability_fulfilled'),
       blocked: await getMeta(deps.db, 'blocked'),
       refused: await getMeta(deps.db, 'refused'),

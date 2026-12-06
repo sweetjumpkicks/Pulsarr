@@ -62,8 +62,9 @@ const plexAvailabilityPlugin: FastifyPluginAsync = async (fastify) => {
   )
   const maxPerCycle = Math.max(
     1,
-    Math.floor(Number(process.env.PLEX_AVAILABILITY_AUTOCOMPLETE_MAX ?? '25')) ||
-      25,
+    Math.floor(
+      Number(process.env.PLEX_AVAILABILITY_AUTOCOMPLETE_MAX ?? '25'),
+    ) || 25,
   )
   const effectiveMode = mode === 'purge' ? 'off' : mode
   const fulfillment = makeFulfillment({

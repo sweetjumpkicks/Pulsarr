@@ -741,7 +741,7 @@ export interface paths {
         };
         /**
          * Plex fulfilment status
-         * @description Baseline result and the requests detected as on Plex (log only). Read-only.
+         * @description Whether auto-complete is on, what it last did, and anything that stopped it. Read-only.
          */
         get: operations["getPlexFulfillment"];
         put?: never;
@@ -760,8 +760,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Preview the quiet baseline
-         * @description Which requests the baseline would move to notified right now. A preview only; nothing changes.
+         * Preview auto-complete
+         * @description Which requests auto-complete would mark completed right now. A preview only; nothing changes.
          */
         get: operations["getPlexFulfillmentPlan"];
         put?: never;
@@ -4219,22 +4219,14 @@ export interface components {
             }[];
         };
         PlexFulfillmentSummary: {
-            baselineEnabled: boolean;
-            baselineMax: number;
-            baselineCompletedAt: string | null;
-            baselineUpdated: number;
-            baselineSkipped: number;
-            baselineError: string | null;
-            baselineBlocked: string | null;
+            autoComplete: boolean;
+            maxPerCycle: number;
+            lastRunAt: string | null;
+            lastRunCompleted: number;
+            completedTotal: number;
+            blocked: string | null;
+            refused: string | null;
             lastError: string | null;
-            auditRows: number;
-            eventCount: number;
-            recentEvents: {
-                id: number;
-                title: string;
-                userId: number | null;
-                detectedAt: string;
-            }[];
         };
         /** @description How Plex labels are synced from user watchlists, always returned with defaults filled in */
         PlexLabelSyncConfig: {
