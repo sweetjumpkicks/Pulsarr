@@ -27,3 +27,27 @@ No existing status, timestamp, notification or setting is written by this code.
 - Not yet checked: Knex `raw()` binding behaviour on both SQLite and PostgreSQL, the zod `z.any()` body for ingest, and plugin load order.
 - Required in CI before any deployment: `bun install`, `bun run openapi:dev` (regenerates `api.d.ts`, which the client code relies on), typecheck, lint, the upstream test suite, and a build.
 - Not done: availability filter on the per-user watchlist page (the pill does show there).
+
+## Fulfilment: quiet baseline, then log-only detection
+
+Nothing here sends a notification. Both stages are off until the operator opts in.
+
+**Stage 1, quiet baseline (one time).** Set `PLEX_AVAILABILITY_BASELINE_MAX=N` (default 0 = off) with
+`PLEX_AVAILABILITY_MODE=apply`. On the next fresh snapshot, requests that are still `requested` and currently
+on Plex are moved to `notified`, but only if there are at most N of them (otherwise nothing changes and
+`baselineError` says why). It runs once; a completion marker stops it from repeating. Preview first with
+`GET /v1/plex-availability/fulfillment/plan` (read-only). Stale or missing data blocks it.
+
+**How a status changes.** Through exactly one call, `updateWatchlistItem(userId, key, { status: 'notified' })`
+in `fulfillment-writer.ts`, Pulsarr's own persistence method. It moves a status forward only, writes the status
+history and the row timestamp, and does not call any notification code. `test/glue-static.mjs` fails the build
+if that file does anything else, if any other file in the feature changes a status, or if any file imports a
+notification service. Every row changed is recorded in `plex_availability_fulfilled` (audit).
+
+**Not reversible by this feature.** Pulsarr never moves a status backwards, so undoing the baseline means
+restoring a backup of the data folder. Take a fresh backup immediately before turning the baseline on.
+
+**Stage 2, detect only.** After the baseline, a request that becomes on Plex while still `requested` is recorded in
+`plex_availability_events` ("would notify"). The status is not changed. See `GET /v1/plex-availability/fulfillment`.
+
+**Not built yet:** sending anything. That would be a separate, explicit, off-by-default step.
