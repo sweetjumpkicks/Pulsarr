@@ -1,0 +1,66 @@
+# Test only. Read-only token, no secrets, no image build, no publish, no deploy.
+# Regenerates the OpenAPI files and offers them as a downloadable artifact so a
+# person can review and commit them. It never pushes anything.
+name: Plex availability check
+on:
+  workflow_dispatch:
+  push:
+    branches: [plex-availability]
+permissions:
+  contents: read
+
+jobs:
+  regenerate-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: ".bun-version"
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+          cache-dependency-path: docs/package-lock.json
+      - name: Install docs dependencies
+        run: npm ci --prefix docs
+      - name: Setup Biome
+        uses: biomejs/setup-biome@77af1e9ce0cc32955e83b0c3e30c28ae3b81cab7 # v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Biome autofix (print only)
+        run: |
+          biome check --write . || true
+          echo "=====BIOME-BEGIN====="
+          git diff --no-color -- . ':!docs/public/openapi.json' ':!src/client/types/api.d.ts'
+          echo "=====BIOME-END====="
+          git checkout -- .
+      - name: Regenerate OpenAPI spec and client types
+        run: bun run openapi:dev
+      - name: Print the generated diff
+        run: |
+          git diff --stat -- docs/public/openapi.json src/client/types/api.d.ts
+          echo "=====DIFF-BEGIN====="
+          git diff --no-color -- docs/public/openapi.json src/client/types/api.d.ts
+          echo "=====DIFF-END====="
+      - name: Offer regenerated files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: regenerated-openapi
+          path: |
+            docs/public/openapi.json
+            src/client/types/api.d.ts
+      - name: Typecheck
+        run: bun run typecheck
+      - name: Unit and integration tests
+        run: bun run test:run
+      - name: Feature glue safety scan
+        run: node test/glue-static.mjs .
+      - name: Fulfilment tests (real SQLite, real feature files)
+        run: sh plex-availability-sidecars/run_ts_tests.sh

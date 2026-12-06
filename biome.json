@@ -21,6 +21,7 @@
       "!**/src/client/dist",
       "!**/src/client/types/api.d.ts",
       "!**/tmp",
+      "!plex-availability-sidecars",
       "!**/coverage"
     ]
   },

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import {
   LibraryMixCard,
   LibraryMixCardSkeleton,
@@ -39,6 +39,7 @@ import type {
   DashboardStats,
   DashboardStatsData,
 } from '@/features/home/hooks/useDashboardStats'
+import { usePlexAvailabilityCounters } from '@/features/home/hooks/usePlexAvailabilityCounters'
 import type { RecentRequestsState } from '@/features/home/hooks/useRecentRequests'
 import type { TopGenres } from '@/features/home/hooks/useTopGenres'
 import type { TopUsers } from '@/features/home/hooks/useTopUsers'
@@ -47,6 +48,14 @@ import {
   type HomeRow,
   normalizeRows,
 } from '@/features/home/lib/home-layout'
+
+/** Fetches the Plex availability counters so PipelineCard itself needs no query client. */
+function PipelineWithAvailability(
+  props: Omit<ComponentProps<typeof PipelineCard>, 'availability'>,
+) {
+  const availability = usePlexAvailabilityCounters(props.days)
+  return <PipelineCard {...props} availability={availability} />
+}
 
 export interface HomeCardContext {
   stats: DashboardStats
@@ -107,7 +116,7 @@ export const HOME_CARDS: Record<HomeCardId, HomeCard> = {
     label: 'Request pipeline',
     render: ({ stats }) =>
       statsCard(stats, <PipelineCardSkeleton />, (data) => (
-        <PipelineCard
+        <PipelineWithAvailability
           days={stats.days}
           statuses={data.status_distribution}
           instances={data.instance_content_breakdown}

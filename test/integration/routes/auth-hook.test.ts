@@ -9,6 +9,7 @@ const PUBLIC_IP = '8.8.8.8'
 const PUBLIC_ROUTES = [
   'POST /v1/notifications/webhook',
   'POST /v1/notifications/webhook/maintainerr',
+  'POST /v1/plex-availability/ingest',
   'POST /v1/users/create-admin',
   'POST /v1/users/login',
 ]

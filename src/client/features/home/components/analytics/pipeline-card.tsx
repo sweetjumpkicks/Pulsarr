@@ -68,10 +68,20 @@ export function PipelineCard({
   days,
   statuses,
   instances = [],
+  availability,
 }: {
   days: number
   statuses: StatusDistribution[]
   instances?: InstanceBreakdown[]
+  /** Plex availability counters, omitted when the feature is off */
+  availability?: {
+    total: number
+    on_plex: number
+    not_on_plex: number
+    unverified: number
+    staleData: boolean
+    mode: 'off' | 'dry-run' | 'apply'
+  }
 }) {
   const segments = itemSegments(statuses)
   const total = sumOf(segments)
@@ -141,7 +151,39 @@ export function PipelineCard({
           </CardAction>
         )}
       </CardHeader>
-      <CardContent className="gap-5">{content}</CardContent>
+      <CardContent className="gap-5">
+        {content}
+        {availability && (
+          <div className="flex flex-col gap-3">
+            <span className="font-medium">Plex availability</span>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <StatTile
+                label="Total requested"
+                value={formatNumber(availability.total)}
+              />
+              <StatTile
+                label="On Plex"
+                value={formatNumber(availability.on_plex)}
+              />
+              <StatTile
+                label="Not on Plex"
+                value={formatNumber(availability.not_on_plex)}
+              />
+              <StatTile
+                label="Unverified"
+                value={formatNumber(availability.unverified)}
+                description={
+                  availability.mode === 'dry-run'
+                    ? 'Dry-run: nothing is labelled yet'
+                    : availability.staleData
+                      ? 'Plex check is out of date'
+                      : undefined
+                }
+              />
+            </div>
+          </div>
+        )}
+      </CardContent>
     </Card>
   )
 }

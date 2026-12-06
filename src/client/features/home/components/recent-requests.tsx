@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { CardHeaderSkeleton } from '@/components/card-header-skeleton'
 import { CompactSelect } from '@/components/compact-select'
 import { ErrorAlert } from '@/components/error-alert'
+import { FilterSelect } from '@/components/filter-select'
 import { NavPageButton } from '@/components/nav-page-button'
 import {
   RequestBrowserDetail,
@@ -24,6 +26,10 @@ import type { RecentRequestsState } from '@/features/home/hooks/useRecentRequest
 import { useRequestBrowser } from '@/hooks/useRequestBrowser'
 import { formatCount } from '@/lib/format'
 import { NAV_PAGES } from '@/lib/navigation'
+import {
+  AVAILABILITY_OPTIONS,
+  type PlexAvailabilityState,
+} from '@/lib/plex-availability'
 import { usePref } from '@/lib/prefs'
 import { REQUEST_STATUS_OPTIONS } from '@/lib/request-labels'
 import {
@@ -56,8 +62,19 @@ export function RecentRequestsCardSkeleton() {
 }
 
 export function RecentRequests({ recent }: { recent: RecentRequestsState }) {
-  const { items, view, status } = recent
-  const browser = useRequestBrowser(items)
+  const { view, status } = recent
+  const [availability, setAvailability] =
+    useState<PlexAvailabilityState | null>(null)
+  // Only offered when the server attached availability labels to the items
+  const hasAvailability = recent.items?.some((item) => item.plexAvailability)
+  const items =
+    availability && recent.items
+      ? recent.items.filter(
+          (item) => item.plexAvailability?.state === availability,
+        )
+      : recent.items
+  // The browser resolves the open request from the full list, not the filtered one
+  const browser = useRequestBrowser(recent.items)
   const emptyMessage =
     status === 'all' ? 'No requests yet.' : 'No requests match this filter.'
 
@@ -92,6 +109,14 @@ export function RecentRequests({ recent }: { recent: RecentRequestsState }) {
             options={LIMIT_OPTIONS}
             onValueChange={recent.setLimit}
           />
+          {hasAvailability && (
+            <FilterSelect
+              label="Any availability"
+              value={availability}
+              options={AVAILABILITY_OPTIONS}
+              onValueChange={setAvailability}
+            />
+          )}
           <ViewToggle value={view} onValueChange={recent.setView} />
         </div>
         {content}

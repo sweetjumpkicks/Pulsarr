@@ -1,0 +1,97 @@
+# Publishes the two images to GitHub Container Registry, only when a person creates a tag
+# named plexavail-* (for example by drafting a release in the GitHub web page).
+# A tag containing "dryrun", or any run that is not a tag, builds and scans everything but pushes nothing.
+# Nothing here has any secret: the Pulsarr image is built without a TMDB key,
+# and the token used to push is the short-lived GITHUB_TOKEN for this run.
+name: Plex availability publish
+on:
+  push:
+    tags: ["plexavail-*"]
+    # A push of this file to the branch runs the same steps as a dry run: nothing is pushed.
+    branches: [plex-availability]
+    paths: [.github/workflows/plex-availability-publish.yml]
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      DRYRUN: ${{ !startsWith(github.ref, 'refs/tags/') || contains(github.ref_name, 'dryrun') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set image names
+        run: |
+          OWNER=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          echo "PULSARR_IMG=ghcr.io/$OWNER/pulsarr-plexavail" >> "$GITHUB_ENV"
+          echo "SIDECAR_IMG=ghcr.io/$OWNER/plex-availability-sidecars" >> "$GITHUB_ENV"
+          echo "TAG=$(printf '%s' "$GITHUB_REF_NAME" | sed 's/[^A-Za-z0-9_.-]/-/g')" >> "$GITHUB_ENV"
+
+      - name: Build patched Pulsarr image (no build args, so no TMDB key)
+        run: docker build -f dockerfile --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$PULSARR_IMG:$TAG" .
+
+      - name: Build sidecar image (base pinned by digest)
+        run: |
+          PYD=$(docker buildx imagetools inspect python:3.12-slim --format '{{json .Manifest.Digest}}' | tr -d '"')
+          echo "python base: $PYD"
+          echo "PYD=$PYD" >> "$GITHUB_ENV"
+          sed "s/sha256:PIN_DIGEST/$PYD/" plex-availability-sidecars/Dockerfile.sidecars > /tmp/Dockerfile.sidecars
+          docker build -f /tmp/Dockerfile.sidecars --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$SIDECAR_IMG:$TAG" plex-availability-sidecars
+
+      - name: Scan both images for secrets before anything is pushed
+        run: |
+          fail=0
+          for img in "$PULSARR_IMG:$TAG" "$SIDECAR_IMG:$TAG"; do
+            echo "== $img"
+            # 1. environment must not carry a non-empty key, token or secret
+            if docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$img" | grep -iE '^(tmdb[a-z]*key|.*token|.*secret|.*password)[a-z_]*=.+'; then
+              echo "FOUND a non-empty secret-like environment variable"; fail=1
+            fi
+            # 2. image history must not show a baked-in key
+            if docker history --no-trunc "$img" | grep -iE 'TMDBAPIKEY=[A-Za-z0-9]{8,}|tmdbApiKey=[A-Za-z0-9]{8,}'; then
+              echo "FOUND a TMDB key in image history"; fail=1
+            fi
+            # 3. application files (not third-party node_modules) must not contain key-like strings
+            rm -rf /tmp/fs && mkdir /tmp/fs
+            cid=$(docker create "$img") && docker export "$cid" | tar -x -C /tmp/fs --exclude='app/node_modules' --exclude='usr' --exclude='lib' --exclude='etc' 2>/dev/null || true
+            docker rm "$cid" >/dev/null
+            if grep -rIlE -- '-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|X-Plex-Token=[A-Za-z0-9_-]{15,}' /tmp/fs/app /tmp/fs/secrets /tmp/fs/ingest-secret 2>/dev/null; then
+              echo "FOUND key-like content in the files above"; fail=1
+            fi
+          done
+          [ "$fail" = 0 ] && echo "SECRET SCAN CLEAN" || { echo "SECRET SCAN FAILED, nothing was pushed"; exit 1; }
+
+      - name: Log in to GHCR
+        if: env.DRYRUN != 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push and record digests
+        if: env.DRYRUN != 'true'
+        run: |
+          set -o pipefail
+          docker push "$PULSARR_IMG:$TAG" | tee /tmp/p1.txt
+          docker push "$SIDECAR_IMG:$TAG" | tee /tmp/p2.txt
+          D1=$(grep -oE 'digest: sha256:[0-9a-f]{64}' /tmp/p1.txt | tail -1 | cut -d' ' -f2)
+          D2=$(grep -oE 'digest: sha256:[0-9a-f]{64}' /tmp/p2.txt | tail -1 | cut -d' ' -f2)
+          [ -n "$D1" ] && [ -n "$D2" ] || { echo "no digest recorded, the push did not succeed"; exit 1; }
+          SOCAT=$(docker buildx imagetools inspect alpine/socat:latest --format '{{json .Manifest.Digest}}' | tr -d '"')
+          {
+            echo "## Pin these in the compose files"
+            echo '```'
+            echo "$PULSARR_IMG@$D1"
+            echo "$SIDECAR_IMG@$D2"
+            echo "alpine/socat@$SOCAT"
+            echo '```'
+            echo "Python base used for the sidecars: $PYD"
+            echo "Built from commit $GITHUB_SHA. New GHCR packages start private: set both to Public in the package settings."
+          } | tee -a "$GITHUB_STEP_SUMMARY"

@@ -3,6 +3,7 @@ import { ItemButton } from '@/components/item-button'
 import { PosterCard } from '@/components/poster-card'
 import { PosterFrame } from '@/components/poster-frame'
 import { PosterRow } from '@/components/poster-row'
+import { AvailabilityPill } from '@/components/request-list/availability-pill'
 import { RequestStatus } from '@/components/request-list/request-status'
 import {
   ItemActions,
@@ -59,6 +60,7 @@ export function RequestList({ items, onSelect, onIntent }: RequestViewProps) {
               )}
             </ItemContent>
             <ItemActions>
+              <AvailabilityPill availability={item.plexAvailability} />
               <RequestStatus status={item.status} />
             </ItemActions>
           </ItemButton>
@@ -83,7 +85,12 @@ export function RequestPosters({
           subtitle={requestedBy(item, lookup(item.userName).name)}
           thumb={item.thumb}
           type={item.contentType}
-          status={<RequestStatus status={item.status} />}
+          status={
+            <span className="inline-flex flex-wrap gap-1">
+              <AvailabilityPill availability={item.plexAvailability} />
+              <RequestStatus status={item.status} />
+            </span>
+          }
           onSelect={() => onSelect(item)}
           onIntent={() => onIntent(item)}
         />

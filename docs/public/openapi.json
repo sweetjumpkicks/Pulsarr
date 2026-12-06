@@ -3443,6 +3443,88 @@
         ],
         "description": "Channels an admin notification goes to, legacy aliases included"
       },
+      "PlexAvailability": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "on_plex",
+              "not_on_plex",
+              "unverified"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "not_applied",
+              "no_snapshot",
+              "stale",
+              "no_identifiers",
+              "conflict"
+            ]
+          },
+          "stale": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "additionalProperties": false,
+        "description": "Whether the item is currently on Plex. Informational only; request status is unchanged."
+      },
+      "PlexAvailabilityCounters": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "on_plex": {
+            "type": "number"
+          },
+          "not_on_plex": {
+            "type": "number"
+          },
+          "unverified": {
+            "type": "number"
+          },
+          "staleData": {
+            "type": "boolean"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "off",
+              "dry-run",
+              "apply"
+            ]
+          },
+          "lastSuccessAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "total",
+          "on_plex",
+          "not_on_plex",
+          "unverified",
+          "staleData",
+          "mode",
+          "lastSuccessAt",
+          "lastError"
+        ],
+        "additionalProperties": false
+      },
       "PlexExistenceScope": {
         "type": "string",
         "enum": [
@@ -3463,6 +3545,101 @@
           "managed"
         ],
         "description": "Plex relationship of a user to the server owner, from friends, server shares and pending requests"
+      },
+      "PlexFulfillmentPlan": {
+        "type": "object",
+        "properties": {
+          "blocked": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "count": {
+            "type": "number"
+          },
+          "sample": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "number"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "userId": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "userId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "blocked",
+          "count",
+          "sample"
+        ],
+        "additionalProperties": false
+      },
+      "PlexFulfillmentSummary": {
+        "type": "object",
+        "properties": {
+          "autoComplete": {
+            "type": "boolean"
+          },
+          "maxPerCycle": {
+            "type": "number"
+          },
+          "lastRunAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastRunCompleted": {
+            "type": "number"
+          },
+          "completedTotal": {
+            "type": "number"
+          },
+          "blocked": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "refused": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "autoComplete",
+          "maxPerCycle",
+          "lastRunAt",
+          "lastRunCompleted",
+          "completedTotal",
+          "blocked",
+          "refused",
+          "lastError"
+        ],
+        "additionalProperties": false
       },
       "PlexLabelSyncConfig": {
         "type": "object",
@@ -4634,6 +4811,9 @@
             "items": {
               "$ref": "#/components/schemas/RecentRequestInstance"
             }
+          },
+          "plexAvailability": {
+            "$ref": "#/components/schemas/PlexAvailability"
           }
         },
         "required": [
@@ -12431,6 +12611,241 @@
           },
           "500": {
             "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plex-availability/counters": {
+      "get": {
+        "operationId": "getPlexAvailabilityCounters",
+        "summary": "Get Plex availability counters",
+        "tags": [
+          "Plex Availability"
+        ],
+        "description": "Counts watchlist requests that are on Plex, not on Plex, or unverified. Informational only.",
+        "parameters": [
+          {
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3650
+            },
+            "in": "query",
+            "name": "days"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "counters": {
+                      "$ref": "#/components/schemas/PlexAvailabilityCounters"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "counters"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plex-availability/fulfillment": {
+      "get": {
+        "operationId": "getPlexFulfillment",
+        "summary": "Plex fulfilment status",
+        "tags": [
+          "Plex Availability"
+        ],
+        "description": "Whether auto-complete is on, what it last did, and anything that stopped it. Read-only.",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "fulfillment": {
+                      "$ref": "#/components/schemas/PlexFulfillmentSummary"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "fulfillment"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plex-availability/fulfillment/plan": {
+      "get": {
+        "operationId": "getPlexFulfillmentPlan",
+        "summary": "Preview auto-complete",
+        "tags": [
+          "Plex Availability"
+        ],
+        "description": "Which requests auto-complete would mark completed right now. A preview only; nothing changes.",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "plan": {
+                      "$ref": "#/components/schemas/PlexFulfillmentPlan"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "plan"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plex-availability/ingest": {
+      "post": {
+        "operationId": "ingestPlexAvailability",
+        "summary": "Receive a Plex availability snapshot",
+        "tags": [
+          "Plex Availability"
+        ],
+        "description": "Used by the external availability worker. Requires the X-Availability-Secret header.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plex-availability/report": {
+      "get": {
+        "operationId": "getPlexAvailabilityReport",
+        "summary": "Get the last dry-run availability report",
+        "tags": [
+          "Plex Availability"
+        ],
+        "description": "The report saved by the most recent dry-run snapshot, or null.",
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
             "content": {
               "application/json": {
                 "schema": {
