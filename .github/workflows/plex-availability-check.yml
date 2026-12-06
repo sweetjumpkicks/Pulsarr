@@ -62,3 +62,5 @@ jobs:
         run: bun run test:run
       - name: Feature glue safety scan
         run: node test/glue-static.mjs .
+      - name: Fulfilment tests (real SQLite, real feature files)
+        run: sh plex-availability-sidecars/run_ts_tests.sh

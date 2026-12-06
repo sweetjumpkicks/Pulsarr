@@ -41,3 +41,44 @@ export const PlexAvailabilityCountersResponseSchema = z.object({
   success: z.boolean(),
   counters: PlexAvailabilityCountersSchema,
 })
+
+export const PlexFulfillmentSummarySchema = z
+  .object({
+    baselineEnabled: z.boolean(),
+    baselineMax: z.number(),
+    baselineCompletedAt: z.string().nullable(),
+    baselineUpdated: z.number(),
+    baselineSkipped: z.number(),
+    baselineError: z.string().nullable(),
+    baselineBlocked: z.string().nullable(),
+    lastError: z.string().nullable(),
+    auditRows: z.number(),
+    eventCount: z.number(),
+    recentEvents: z.array(
+      z.object({
+        id: z.number(),
+        title: z.string(),
+        userId: z.number().nullable(),
+        detectedAt: z.string(),
+      }),
+    ),
+  })
+  .meta({ id: 'PlexFulfillmentSummary' })
+
+export const PlexFulfillmentSummaryResponseSchema = z.object({
+  success: z.boolean(),
+  fulfillment: PlexFulfillmentSummarySchema,
+})
+
+export const PlexFulfillmentPlanSchema = z
+  .object({
+    blocked: z.string().nullable(),
+    count: z.number(),
+    sample: z.array(z.object({ id: z.number(), title: z.string(), userId: z.number() })),
+  })
+  .meta({ id: 'PlexFulfillmentPlan' })
+
+export const PlexFulfillmentPlanResponseSchema = z.object({
+  success: z.boolean(),
+  plan: PlexFulfillmentPlanSchema,
+})

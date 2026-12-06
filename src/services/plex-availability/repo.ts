@@ -59,11 +59,24 @@ export async function ensureSchema(db: Db): Promise<void> {
   await db.run(
     `INSERT INTO plex_availability_state (id) VALUES (1) ON CONFLICT(id) DO NOTHING`,
   )
+  await db.run(
+    `CREATE TABLE IF NOT EXISTS plex_availability_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
+  )
+  // One row per request this feature moved to "notified". Audit only; nothing reads it to act.
+  await db.run(`CREATE TABLE IF NOT EXISTS plex_availability_fulfilled (
+    watchlist_item_id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, item_key TEXT NOT NULL,
+    prev_status TEXT NOT NULL, new_status TEXT NOT NULL, action TEXT NOT NULL, at TEXT NOT NULL)`)
+  // "Would notify" detections. Stage 2 only records; nothing is sent.
+  await db.run(`CREATE TABLE IF NOT EXISTS plex_availability_events (
+    watchlist_item_id INTEGER PRIMARY KEY, detected_at TEXT NOT NULL)`)
 }
 
 export async function dropSchema(db: Db): Promise<void> {
   await db.run(`DROP TABLE IF EXISTS plex_availability_items`)
   await db.run(`DROP TABLE IF EXISTS plex_availability_state`)
+  await db.run(`DROP TABLE IF EXISTS plex_availability_meta`)
+  await db.run(`DROP TABLE IF EXISTS plex_availability_fulfilled`)
+  await db.run(`DROP TABLE IF EXISTS plex_availability_events`)
 }
 
 export async function getState(db: Db): Promise<State> {
@@ -173,4 +186,110 @@ export async function saveDryRun(
     `UPDATE plex_availability_state SET last_attempt_at = ?, last_error = NULL, last_report_json = ? WHERE id = 1`,
     [nowIso, reportJson],
   )
+}
+
+// ---- fulfillment bookkeeping (this feature's own tables only) ----
+
+export async function getMeta(db: Db, k: string): Promise<string | null> {
+  const rows = await db.all<{ v: string }>(
+    `SELECT v FROM plex_availability_meta WHERE k = ?`,
+    [k],
+  )
+  return rows[0]?.v ?? null
+}
+
+export async function setMeta(db: Db, k: string, v: string): Promise<void> {
+  await db.run(
+    `INSERT INTO plex_availability_meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`,
+    [k, v],
+  )
+}
+
+export async function clearMeta(db: Db, k: string): Promise<void> {
+  await db.run(`DELETE FROM plex_availability_meta WHERE k = ?`, [k])
+}
+
+export interface FulfilledRow {
+  watchlist_item_id: number
+  user_id: number
+  item_key: string
+  prev_status: string
+  new_status: string
+  action: string
+  at: string
+}
+
+export async function recordFulfilled(db: Db, r: FulfilledRow): Promise<void> {
+  await db.run(
+    `INSERT INTO plex_availability_fulfilled (watchlist_item_id, user_id, item_key, prev_status, new_status, action, at)
+     VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(watchlist_item_id) DO NOTHING`,
+    [
+      r.watchlist_item_id,
+      r.user_id,
+      r.item_key,
+      r.prev_status,
+      r.new_status,
+      r.action,
+      r.at,
+    ],
+  )
+}
+
+export async function removeFulfilled(db: Db, id: number): Promise<void> {
+  await db.run(
+    `DELETE FROM plex_availability_fulfilled WHERE watchlist_item_id = ?`,
+    [id],
+  )
+}
+
+export async function fulfilledIds(db: Db): Promise<Set<number>> {
+  const rows = await db.all<{ watchlist_item_id: number }>(
+    `SELECT watchlist_item_id FROM plex_availability_fulfilled`,
+  )
+  return new Set(rows.map((r) => Number(r.watchlist_item_id)))
+}
+
+export async function insertEvent(
+  db: Db,
+  id: number,
+  atIso: string,
+): Promise<void> {
+  await db.run(
+    `INSERT INTO plex_availability_events (watchlist_item_id, detected_at) VALUES (?, ?) ON CONFLICT(watchlist_item_id) DO NOTHING`,
+    [id, atIso],
+  )
+}
+
+export async function eventIds(db: Db): Promise<Set<number>> {
+  const rows = await db.all<{ watchlist_item_id: number }>(
+    `SELECT watchlist_item_id FROM plex_availability_events`,
+  )
+  return new Set(rows.map((r) => Number(r.watchlist_item_id)))
+}
+
+export async function recentEvents(
+  db: Db,
+  limit: number,
+): Promise<Array<{ watchlist_item_id: number; detected_at: string }>> {
+  const rows = await db.all<{
+    watchlist_item_id: number
+    detected_at: string
+  }>(
+    `SELECT watchlist_item_id, detected_at FROM plex_availability_events ORDER BY detected_at DESC, watchlist_item_id DESC LIMIT ?`,
+    [limit],
+  )
+  return rows.map((r) => ({
+    watchlist_item_id: Number(r.watchlist_item_id),
+    detected_at: r.detected_at,
+  }))
+}
+
+export async function countRows(
+  db: Db,
+  table: 'plex_availability_events' | 'plex_availability_fulfilled',
+): Promise<number> {
+  const rows = await db.all<{ n: number | string }>(
+    `SELECT COUNT(*) AS n FROM ${table}`,
+  )
+  return Number(rows[0]?.n ?? 0)
 }

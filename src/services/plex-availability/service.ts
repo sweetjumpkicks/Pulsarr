@@ -63,6 +63,11 @@ export function makeService(raw: Deps) {
     }
   }
 
+  let onApplied: (() => Promise<void>) | null = null
+  function setOnApplied(fn: () => Promise<void>): void {
+    onApplied = fn
+  }
+
   async function ingest(body: unknown): Promise<IngestResult> {
     if (deps.mode === 'off') return { code: 404, body: { error: 'disabled' } }
     const p = parsePayload(body)
@@ -117,6 +122,8 @@ export function makeService(raw: Deps) {
       return { code: 422, body: { error: 'suspect_drop' } }
     }
     await applySnapshot(deps.db, snap.items, snap.contentHash, iso())
+    // Optional follow-up step. It cannot fail the ingest and never sends anything.
+    if (onApplied) await onApplied()
     return { code: 200, body: { ok: true, items: snap.items.length } }
   }
 
@@ -147,5 +154,5 @@ export function makeService(raw: Deps) {
     return st?.last_report_json ? JSON.parse(st.last_report_json) : null
   }
 
-  return { init, ingest, stateFor, counters, report }
+  return { init, ingest, stateFor, counters, report, setOnApplied }
 }
